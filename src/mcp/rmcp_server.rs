@@ -175,6 +175,7 @@ impl ServerHandler for AppriseRmcpServer {
     // ── server info ───────────────────────────────────────────────────────────
 
     fn get_info(&self) -> ServerConfig {
+        let instructions = "Use the individual apprise_* tools; apprise_help documents inputs and the legacy apprise action router is for compatibility. For notification delivery use apprise_notify: key selects a saved configuration, tag filters its destinations; omitting key uses server defaults. Use apprise_notify_url only with non-secret destinations; upstream credentials are configured on the server, never supplied as tool arguments. apprise_config_health checks one configuration; apprise_status reports local counters. Authenticated HTTP tools require apprise:notify or apprise:admin for notification and discovery operations, and apprise:admin for configuration management, metrics and reminders. Help has no extra scope requirement. Stdio is trusted local process access. Preview reminder schedules before creating them; only send notifications or change configuration with user authorization. Supply confirm=true only after approval for configuration move/delete and reminder delete/test; reminder test sends a real notification.";
         ServerConfig::new(
             ServerCapabilities::builder()
                 .enable_tools()
@@ -182,10 +183,12 @@ impl ServerHandler for AppriseRmcpServer {
                 .enable_prompts()
                 .build(),
         )
-        .with_server_info(Implementation::new(
-            self.state.config.server_name.clone(),
-            env!("CARGO_PKG_VERSION"),
-        ))
+        .with_server_info(
+            Implementation::new(self.state.config.server_name.clone(), env!("CARGO_PKG_VERSION"))
+                .with_title("Apprise RMCP")
+                .with_description("Send Apprise notifications and manage saved configurations and reminders over MCP and CLI."),
+        )
+        .with_instructions(instructions)
     }
 }
 

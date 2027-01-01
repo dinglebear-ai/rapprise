@@ -279,6 +279,12 @@ secret storage.
 
 ## MCP Tool Reference
 
+MCP initialization advertises the server title, description and tool usage guidance.
+The configured protocol server name and package version are unchanged.
+
+Use the individual apprise_* tools; apprise_help documents inputs and the legacy apprise action router is for compatibility. For notification delivery use apprise_notify: key selects a saved configuration, tag filters its destinations; omitting key uses server defaults. Use apprise_notify_url only with non-secret destinations; upstream credentials are configured on the server, never supplied as tool arguments. apprise_config_health checks one configuration; apprise_status reports local counters. Authenticated HTTP tools require apprise:notify or apprise:admin for notification and discovery operations, and apprise:admin for configuration management, metrics and reminders. Help has no extra scope requirement. Stdio is trusted local process access. Preview reminder schedules before creating them; only send notifications or change configuration with user authorization. Supply confirm=true only after approval for configuration move/delete and reminder delete/test; reminder test sends a real notification.
+
+
 Prefer one typed operation per call. The names below share the prefix
 `apprise_` and take **no** `action` parameter. Discover input schemas via
 `tools/list` or `apprise://schema/mcp-tool`.
