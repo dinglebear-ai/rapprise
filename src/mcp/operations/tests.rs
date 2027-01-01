@@ -130,7 +130,7 @@ fn mutation_routes_strip_controls_and_preserve_nulls() {
         prepare(op("apprise_reminder_set_limits"), &args).unwrap().1,
         json!({"reminders":null})
     );
-    let args = json!({"key":"ops","id":ID,"fields":{"when":{"at":"2027-01-15 12:00","every":{"unit":"days"}}}});
+    let args = json!({"key":"ops","id":ID,"fields":{"body":"hello","when":{"at":"2027-01-15 12:00","every":{"unit":"days"}}}});
     let (path, data) = prepare(op("apprise_reminder_create"), &args).unwrap();
     assert_eq!(path, ["reminder", "ops"]);
     assert_eq!(data["id"], ID);
@@ -232,4 +232,43 @@ fn unscheduled_reminders_are_not_reported_as_scheduled() {
     assert!(!result.to_string().contains("private"));
     let spec = operation_schema(op("apprise_reminder_replace"));
     assert_eq!(spec["properties"]["fields"]["required"], json!(["when"]));
+}
+
+#[test]
+fn review_contract_regressions() {
+    assert_eq!(
+        prepare(op("apprise_details"), &json!({"all":true}))
+            .unwrap()
+            .1,
+        json!({"all":"yes"})
+    );
+    assert_eq!(
+        prepare(op("apprise_details"), &json!({"all":false}))
+            .unwrap()
+            .1,
+        json!({"all":"no"})
+    );
+    assert!(
+        prepare(
+            op("apprise_reminder_create"),
+            &json!({"key":"ops","fields":{"when":{"at":"2027-01-01"}}})
+        )
+        .is_err()
+    );
+    assert_eq!(
+        operation_schema(op("apprise_reminder_create"))["properties"]["fields"]["required"],
+        json!(["body"])
+    );
+    assert!(
+        prepare(
+            op("apprise_reminder_set_limits"),
+            &json!({"key":"ops","reminders":0})
+        )
+        .is_err()
+    );
+    assert_eq!(
+        output::project("apprise_destinations", 204, "").unwrap(),
+        json!({"tags":[],"services":[]})
+    );
+    assert!(output::project("apprise_notify", 200, r#"{"error":"private error"}"#).is_err());
 }

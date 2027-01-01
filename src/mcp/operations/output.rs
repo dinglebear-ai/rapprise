@@ -37,6 +37,9 @@ fn reminder(v: &Value) -> Value {
 }
 
 pub(super) fn project(name: &str, status: u16, text: &str) -> Result<Value, ToolError> {
+    if name == "apprise_destinations" && status == 204 {
+        return Ok(json!({"tags":[],"services":[]}));
+    }
     if matches!(
         name,
         "apprise_notify"
@@ -46,7 +49,10 @@ pub(super) fn project(name: &str, status: u16, text: &str) -> Result<Value, Tool
             | "apprise_config_move"
             | "apprise_config_delete"
     ) {
-        if text.trim_start().starts_with('<') {
+        let upstream_error = serde_json::from_str::<Value>(text)
+            .ok()
+            .is_some_and(|v| v.get("error").is_some_and(|e| !e.is_null()));
+        if text.trim_start().starts_with('<') || upstream_error {
             return Err(ToolError::InvalidResponse);
         }
         return Ok(json!({"ok":true,"status":status}));
@@ -94,7 +100,7 @@ pub(super) fn project(name: &str, status: u16, text: &str) -> Result<Value, Tool
             json!({"tags":v["tags"],"services":rows(&v["urls"],|s|only(s,&["service_name","enabled","retry","optional","tags","id"]))?})
         }
         "apprise_resolve" => {
-            json!({"results":rows(&v["urls"],|s|only(s,&["service","valid","id"]))?})
+            json!({"results":rows(&v["urls"],|s|only(s,&["service","valid","id","missing"]))?})
         }
         "apprise_reminder_list" | "apprise_reminders" => {
             json!({"reminders":rows(&v["reminders"],reminder)?})

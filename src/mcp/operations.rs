@@ -65,6 +65,12 @@ fn schema<T: JsonSchema>() -> Value {
 }
 fn operation_schema(op: &Operation) -> Value {
     let mut schema = (op.schema)();
+    if op.name == "apprise_reminder_create" {
+        let fields = &mut schema["properties"]["fields"];
+        fields["required"] = json!(["body"]);
+        fields["properties"]["body"]["type"] = json!("string");
+        fields["properties"]["body"]["minLength"] = json!(1);
+    }
     if op.name == "apprise_reminder_replace" {
         let fields = &mut schema["properties"]["fields"];
         fields["required"] = json!(["when"]);
@@ -392,12 +398,29 @@ fn prepare<'a>(op: &Operation, args: &'a Value) -> Result<(Vec<&'a str>, Value),
         "apprise_notify" if obj.remove("key").is_some() => {
             path.push(args["key"].as_str().ok_or(ToolError::InvalidFields)?)
         }
+        "apprise_details" => {
+            if let Some(all) = obj.remove("all").and_then(|v| v.as_bool()) {
+                obj.insert("all".into(), json!(if all { "yes" } else { "no" }));
+            }
+        }
         "apprise_reminder_list" if obj.contains_key("start") != obj.contains_key("end") => {
             return Err(invalid);
         }
-        "apprise_reminder_set_limits" if obj.is_empty() => return Err(invalid),
+        "apprise_reminder_set_limits"
+            if obj.is_empty() || obj.get("reminders") == Some(&json!(0)) =>
+        {
+            return Err(invalid);
+        }
         "apprise_reminder_create" | "apprise_reminder_update" | "apprise_reminder_replace" => {
             let fields = args["fields"].as_object().ok_or(ToolError::InvalidFields)?;
+            if op.name == "apprise_reminder_create"
+                && !fields
+                    .get("body")
+                    .and_then(Value::as_str)
+                    .is_some_and(|body| !body.trim().is_empty())
+            {
+                return Err(invalid);
+            }
             if fields.is_empty()
                 || (op.method == Method::PUT && !args["fields"]["when"].is_object())
             {
