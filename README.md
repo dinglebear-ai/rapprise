@@ -1,3 +1,5 @@
+![Rapprise](https://raw.githubusercontent.com/dinglebear-ai/rapprise/main/assets/brand/banner.png)
+
 # apprise-rmcp
 
 Apprise notifications over MCP and CLI with authenticated stdio and HTTP transports.
