@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "apprise": {
+      "type": "stdio",
+      "command": "rapprise",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}

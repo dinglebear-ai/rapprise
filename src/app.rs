@@ -112,6 +112,26 @@ impl AppriseService {
         self.finish(result, warning, "notify_url").await
     }
 
+    pub(crate) async fn request(
+        &self,
+        method: reqwest::Method,
+        path: &[&str],
+        data: &Value,
+        private: bool,
+    ) -> Result<(u16, String), ServiceError> {
+        self.counters.inc_upstream_calls();
+        self.client
+            .request(method, path, data, private)
+            .await
+            .map_err(|source| {
+                self.counters.inc_upstream_errors();
+                ServiceError {
+                    message: "Apprise API request failed".into(),
+                    source,
+                }
+            })
+    }
+
     pub async fn health(&self) -> Result<Value, ServiceError> {
         self.counters.inc_upstream_calls();
         let result = self

@@ -144,6 +144,11 @@ pub async fn build_oauth_state(
         "APPRISE_MCP_GOOGLE_CLIENT_SECRET",
         &auth.google_client_secret,
     );
+    push_option(
+        &mut vars,
+        "APPRISE_MCP_TOKEN_ENCRYPTION_KEY",
+        &auth.token_encryption_key,
+    );
     push_nonempty(&mut vars, "APPRISE_MCP_AUTH_ADMIN_EMAIL", &auth.admin_email);
     if !auth.allowed_client_redirect_uris.is_empty() {
         vars.push((
@@ -189,7 +194,7 @@ pub async fn build_oauth_state(
     for email in configured.difference(&existing_emails) {
         state
             .store
-            .add_allowed_user(email, "config", created_at)
+            .add_allowed_user(email, "config", "member", created_at)
             .await
             .map_err(|source| RuntimeError::OAuthAllowlist {
                 email: email.clone(),
@@ -275,6 +280,7 @@ mod tests {
         config.mcp.auth.public_url = Some("https://apprise.example.test".into());
         config.mcp.auth.google_client_id = Some("client".into());
         config.mcp.auth.google_client_secret = Some("secret".into());
+        config.mcp.auth.token_encryption_key = Some("42".repeat(32));
         config.mcp.auth.admin_email = "admin@example.test".into();
         config.mcp.auth.sqlite_path = directory.path().join("auth.db").display().to_string();
         config.mcp.auth.key_path = directory.path().join("auth.pem").display().to_string();
@@ -297,6 +303,7 @@ mod tests {
         auth.public_url = Some("https://apprise.example.test".into());
         auth.google_client_id = Some("client".into());
         auth.google_client_secret = Some("secret".into());
+        auth.token_encryption_key = Some("42".repeat(32));
         auth.admin_email = "admin@example.test".into();
         auth.allowed_emails = vec!["operator@example.test".into()];
         auth.sqlite_path = directory.path().join("auth.db").display().to_string();
@@ -324,6 +331,7 @@ mod tests {
         auth.public_url = Some("https://apprise.example.test".into());
         auth.google_client_id = Some("client".into());
         auth.google_client_secret = Some("secret".into());
+        auth.token_encryption_key = Some("42".repeat(32));
         auth.admin_email = "admin@example.test".into();
         auth.allowed_emails = vec!["old@example.test".into()];
         auth.sqlite_path = directory.path().join("auth.db").display().to_string();
@@ -332,7 +340,7 @@ mod tests {
         let initial = build_oauth_state(&config).await.unwrap();
         initial
             .store
-            .add_allowed_user("manual@example.test", "admin", 1)
+            .add_allowed_user("manual@example.test", "admin", "member", 1)
             .await
             .unwrap();
         drop(initial);

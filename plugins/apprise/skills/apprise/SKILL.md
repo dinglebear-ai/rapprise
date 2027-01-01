@@ -1,179 +1,75 @@
 ---
 name: apprise
 description: >
-  Send push notifications through apprise-rmcp — a standalone Rust MCP bridge to the
-  Apprise universal notification library (Slack, Discord, email, Telegram, and 100+ more).
-  Use this skill whenever the user wants to send a notification, push an alert, notify a service,
-  fire off a push message, or use Apprise in any way — even if they just say "send me an alert"
-  or "let me know when X is done". Covers three tiers: MCP tool (preferred), CLI binary, and
-  direct REST API curl calls. Trigger phrases include: send notification, push alert, Apprise
-  notify, send push notification, alert via Apprise, notify service, send alert, notify via
-  apprise, ping me, fire an alert, send a Slack notification, Discord alert, Telegram message,
-  send me an email, notify via Pushover, route to Slack/Discord/Telegram/email/PagerDuty.
+  Send notifications, discover configured destinations, and manage reminders
+  through the rapprise MCP tools or CLI. Use when the user asks to notify,
+  send an alert, inspect Apprise services, or schedule a notification.
 ---
 
-# Apprise — Universal Push Notifications
+# Apprise — Universal Notifications
 
-Send notifications through 100+ services (Slack, Discord, email, Telegram, PagerDuty, Pushover,
-and more) via `apprise-rmcp`. Choose the tier that matches what's available.
+Prefer the typed MCP tools below. Discover their input schemas via
+`tools/list` or `apprise://schema/mcp-tool`. Never include credentials
+in tool arguments: use configured destinations or the operator's secret store.
 
----
+## Notify
 
-## Tier 1 (Preferred): MCP Tool
+- `apprise_notify`: required `body`, optional `key` (configuration ID),
+  `tag` (destination filter), `title`, `type`, `format`, `template`.
+  Omit the key for server defaults. Use a key and tag together to choose
+  destinations from the saved configuration.
+- `apprise_notify_url`: required non-secret `urls` array and `body`;
+  same optional title, type, format, tag and template.
+- `apprise_health`, `apprise_config_health`, `apprise_status`,
+  `apprise_details`, `apprise_help`: health, discovery and guidance.
 
-**Tool name:** `apprise`  
-**Dispatch:** set `action` to one of the actions below.
+Example: `apprise_notify({"key":"ops","tag":"backups","body":"Backup complete","type":"success"})`.
 
-### notify — send to a tag group or all services
+Notification type: info, success, warning, failure. Format: text, markdown,
+html or empty string for raw content. HTTP success means the server accepted
+the request; do not claim confirmed delivery.
 
-```
-apprise(action="notify", body="<message>")
-apprise(action="notify", body="<message>", tag="<tag>", title="<title>", type="<type>")
-```
+## Administration
 
-| Parameter | Required | Notes |
-|-----------|----------|-------|
-| `body` | yes | Notification message body |
-| `tag` | no | Named group (e.g. `servers`, `ops`). Omit to notify **all** configured services |
-| `title` | no | Notification title |
-| `type` | no | `info` (default) · `success` · `warning` · `failure` |
+Requires the admin scope (notify scope is insufficient):
 
-**Examples:**
-```
-# Alert the "servers" tag group
-apprise(action="notify", body="Disk at 95%", tag="servers", title="Disk Warning", type="warning")
+- `apprise_configs`, `apprise_destinations`, `apprise_config_auth`,
+  `apprise_metrics`, `apprise_resolve`: inspect metadata or validate
+  non-secret destination URLs without returning secrets.
+- `apprise_config_move`, `apprise_config_delete`: configuration changes,
+  requiring explicit `confirm:true`.
+- `apprise_reminders`, `apprise_reminder_list`,
+  `apprise_reminder_get`, `apprise_reminder_preview`,
+  `apprise_reminder_holidays`, `apprise_reminder_diagnostics`,
+  `apprise_reminder_limits`: inspect schedules and availability.
+- `apprise_reminder_create`, `apprise_reminder_update`,
+  `apprise_reminder_replace`, `apprise_reminder_skip`,
+  `apprise_reminder_set_limits`: manage schedules and quotas.
+  Create takes key, optional ID and fields containing a message body.
+  Replace requires fields.when and may clear omitted values.
+- `apprise_reminder_delete`, `apprise_reminder_test`: require
+  `confirm:true`; test sends a real notification.
 
-# Notify every configured service
-apprise(action="notify", body="Deploy to production complete", title="CI/CD", type="success")
+Use the schemas rather than inventing fields or upstream routes. Do not
+claim access to raw credentials, config files, or attachments.
 
-# Simple informational — type defaults to info
-apprise(action="notify", body="Backup finished successfully")
-```
+## Legacy MCP and CLI fallback
 
-### notify_url — stateless one-off (no server config needed)
+The legacy `apprise` dispatcher still accepts action=notify, notify_url,
+health, status or help. **Legacy `tag` selects the configuration ID, not a
+destination filter.** Legacy `notify_url` takes a URL string. Prefer the typed
+tools to disambiguate these meanings.
 
-```
-apprise(action="notify_url", urls="<apprise-url-schema>", body="<message>")
-apprise(action="notify_url", urls="<url>", body="<message>", title="<title>", type="<type>")
-```
+The CLI supports the legacy notification operations; run `rapprise --help`
+to discover available commands. Use only non-secret values in command
+arguments. Example:
 
-| Parameter | Required | Notes |
-|-----------|----------|-------|
-| `urls` | yes | Apprise URL schema string |
-| `body` | yes | Notification message body |
-| `title` | no | Notification title |
-| `type` | no | `info` · `success` · `warning` · `failure` |
-
-**Common URL schemas:**
-```
-slack://tokenA/tokenB/tokenC
-discord://webhook_id/webhook_token
-mailto://user:pass@gmail.com
-telegram://bottoken/chatid
-pushover://userkey/apptoken
-```
-
-**Examples:**
-```
-apprise(action="notify_url", urls="slack://T0/B0/C0", body="Build failed", title="CI", type="failure")
-apprise(action="notify_url", urls="discord://webhook_id/token", body="All tests passed", type="success")
-```
-
-### health — server liveness check
-
-```
-apprise(action="health")
-```
-
-Returns `{"status": "OK"}` when the Apprise API server is reachable.
-
-### help — built-in documentation
-
-```
-apprise(action="help")
-```
-
----
-
-## Tier 2 (Fallback): CLI Binary
-
-Binary: `/home/jmagar/workspace/apprise-rmcp/target/release/rapprise`
-
-```bash
-# Notify a tag group
-rapprise notify "Disk at 95%" --tag servers --title "Disk Warning" --type warning
-
-# Notify all configured services
-rapprise notify "Deploy complete" --title "CI/CD" --type success
-
-# Simple notification (type defaults to info)
-rapprise notify "Backup done"
-
-# Stateless one-off via URL schema
-rapprise notify-url "slack://tokenA/tokenB/tokenC" "Build failed" --title "CI" --type failure
-rapprise notify-url "discord://webhook_id/token" "Deploy done" --type success
-
-# Health check
+```sh
+rapprise notify "Backup complete" --tag ops --type success
 rapprise health
 ```
 
-**Type aliases accepted:** `warn` → warning, `fail`/`error` → failure
-
----
-
-## Tier 3 (Last Resort): Direct REST API
-
-Uses `${APPRISE_URL:-http://localhost:8000}`. Add `-H "Authorization: Bearer $APPRISE_TOKEN"` and
-`-H "X-Apprise-API-Key: $APPRISE_TOKEN"` if auth is required.
-
-```bash
-# Notify a tag group
-curl -X POST "${APPRISE_URL:-http://localhost:8000}/notify/servers" \
-  -H "Content-Type: application/json" \
-  -d '{"title":"Disk Warning","body":"Disk at 95%","type":"warning"}'
-
-# Notify all configured services
-curl -X POST "${APPRISE_URL:-http://localhost:8000}/notify" \
-  -H "Content-Type: application/json" \
-  -d '{"title":"CI/CD","body":"Deploy complete","type":"success"}'
-
-# Stateless — include "urls" field, trailing slash required
-curl -X POST "${APPRISE_URL:-http://localhost:8000}/notify/" \
-  -H "Content-Type: application/json" \
-  -d '{"urls":"slack://tokenA/tokenB/tokenC","title":"CI","body":"Build failed","type":"failure"}'
-
-# Health check
-curl "${APPRISE_URL:-http://localhost:8000}/health"
-```
-
----
-
-## Notification types
-
-| Type | When to use |
-|------|-------------|
-| `info` | Default — routine information |
-| `success` | Completed successfully |
-| `warning` | Non-critical issue needing attention |
-| `failure` | Critical failure or error |
-
----
-
-## Environment variables
-
-| Variable | Purpose |
-|----------|---------|
-| `APPRISE_URL` | Apprise API server base URL (optional; default `http://localhost:8000`) |
-| `APPRISE_TOKEN` | Bearer token for Apprise API auth (optional) |
-| `APPRISE_MCP_HOST` | MCP HTTP bind host |
-| `APPRISE_MCP_PORT` | MCP HTTP bind port (default 40050) |
-| `APPRISE_MCP_TOKEN` | Static token for MCP HTTP auth |
-
----
-
-## Key notes
-
-- **Tag routing:** `tag` targets a pre-configured group of services on the Apprise server. Use when your Apprise config defines named keys like `servers`, `alerts`, `ops`.
-- **Stateless `notify_url`:** bypasses all server config — ideal for one-off or dynamic routing where the destination isn't pre-configured.
-- **Response representation:** upstream JSON remains structured JSON; non-JSON success is returned as text. Do not assume a synthetic wrapper.
-- **Auth dual-header:** if `APPRISE_TOKEN` is set, both `Authorization: Bearer` and `X-Apprise-API-Key` are sent for compatibility with older Apprise versions.
+Configuration: APPRISE_URL, APPRISE_TOKEN for upstream, APPRISE_MCP_TOKEN
+for MCP static auth. OAuth requires APPRISE_MCP_TOKEN_ENCRYPTION_KEY
+alongside the configured Google OAuth credentials; keep the encryption key
+in the persistent secrets store.

@@ -22,7 +22,7 @@ for workflow in sorted(workflow_dir.glob("*.yml")):
 docker = (workflow_dir / "docker-publish.yml").read_text()
 for required in [
     "release:\n    types: [published]",
-    "dinglebear-ai/workflows/.github/workflows/hosted-container-release.yml@d7bbe71ddc1157e32ed0bebf928fc07438ba58b0",
+    "dinglebear-ai/workflows/.github/workflows/hosted-container-release.yml@453c5def1705d1abc0c78130488ad986c5c8c9a3",
     "security-events: write",
     "needs: preflight",
     "git merge-base --is-ancestor HEAD origin/main",
@@ -58,7 +58,7 @@ if preflight < 0 or build < preflight or "needs: [release-meta, preflight]" not 
 if "NODE_AUTH_TOKEN" in release or "NPM_TOKEN" in release:
     errors.append("release.yml: npm publication must use trusted publishing, not a long-lived token")
 for required in [
-    "dinglebear-ai/workflows/.github/workflows/npm-trusted-publish.yml@64d705af6e164aac58d507df6fb2f6bdc8a4d22d",
+    "dinglebear-ai/workflows/.github/workflows/npm-trusted-publish.yml@453c5def1705d1abc0c78130488ad986c5c8c9a3",
     "expected-version: ${{ needs.release-meta.outputs.version }}",
     "working-directory: packages/apprise-rmcp",
     'install-command: "true"',

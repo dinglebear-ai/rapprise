@@ -8,7 +8,7 @@ use rmcp::{
         GetPromptRequestParams, GetPromptResponse, Implementation, ListPromptsResult,
         ListResourcesResult, ListToolsResult, PaginatedRequestParams, ReadResourceRequestParams,
         ReadResourceResponse, ReadResourceResult, Resource, ResourceContents, ServerCapabilities,
-        ServerInfo, Tool,
+        ServerConfig, Tool,
     },
     service::RequestContext,
     transport::streamable_http_server::{
@@ -56,13 +56,17 @@ impl ServerHandler for AppriseRmcpServer {
     ) -> Result<CallToolResponse, ErrorData> {
         self.state.counters.inc_requests();
         let tool_name = request.name.to_string();
-        let action: String = request
-            .arguments
-            .as_ref()
-            .and_then(|m| m.get("action"))
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_owned();
+        let action = if tool_name == "apprise" {
+            request
+                .arguments
+                .as_ref()
+                .and_then(|m| m.get("action"))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_owned()
+        } else {
+            tool_name.clone()
+        };
 
         let auth = require_auth_context(&self.state, &context)?;
         if let (Some(auth), Some(required_scope)) = (auth, required_scope_for(&action)) {
@@ -170,8 +174,8 @@ impl ServerHandler for AppriseRmcpServer {
 
     // ── server info ───────────────────────────────────────────────────────────
 
-    fn get_info(&self) -> ServerInfo {
-        ServerInfo::new(
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(
             ServerCapabilities::builder()
                 .enable_tools()
                 .enable_resources()
@@ -216,7 +220,7 @@ const SCHEMA_RESOURCE_URI: &str = "apprise://schema/mcp-tool";
 
 fn schema_resource() -> Resource {
     Resource::new(SCHEMA_RESOURCE_URI, "apprise tool schema")
-        .with_description("JSON schema for the apprise MCP tool and its action-based parameters")
+        .with_description("Input schemas for all Apprise tools and the legacy action router")
         .with_mime_type("application/json")
 }
 
@@ -304,8 +308,10 @@ fn check_scope(auth: &AuthContext, required_scope: &str, action: &str) -> Result
 }
 
 fn required_scope_for(action: &str) -> Option<&'static str> {
-    if action == "help" {
+    if matches!(action, "help" | "apprise_help") {
         None
+    } else if super::operations::admin(action) {
+        Some("apprise:admin")
     } else {
         Some(NOTIFY_SCOPE)
     }

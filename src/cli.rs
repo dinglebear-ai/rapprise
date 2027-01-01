@@ -421,6 +421,19 @@ fn validate_setup_auth(config: &Config, report: &mut SetupReport) {
                 message: "APPRISE_MCP_GOOGLE_CLIENT_SECRET is required for OAuth mode".into(),
             });
         }
+        if config
+            .mcp
+            .auth
+            .token_encryption_key
+            .as_deref()
+            .unwrap_or("")
+            .is_empty()
+        {
+            report.blocking_failures.push(SetupFailure {
+                code: "missing_oauth_token_encryption_key",
+                message: "APPRISE_MCP_TOKEN_ENCRYPTION_KEY is required for OAuth mode".into(),
+            });
+        }
         if config.mcp.auth.admin_email.is_empty() {
             report.blocking_failures.push(SetupFailure {
                 code: "missing_oauth_admin_email",
@@ -481,6 +494,9 @@ fn write_setup_env(data_dir: &Path, config: &Config) -> Result<()> {
         }
         if let Some(value) = &config.mcp.auth.google_client_secret {
             lines.push(format!("APPRISE_MCP_GOOGLE_CLIENT_SECRET={value}"));
+        }
+        if let Some(value) = &config.mcp.auth.token_encryption_key {
+            lines.push(format!("APPRISE_MCP_TOKEN_ENCRYPTION_KEY={value}"));
         }
         if !config.mcp.auth.admin_email.is_empty() {
             lines.push(format!(

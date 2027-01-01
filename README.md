@@ -2,7 +2,7 @@
 
 Apprise notifications over MCP and CLI with authenticated stdio and HTTP transports.
 
-It exposes one MCP tool, `apprise`, plus the `rapprise` CLI. Agents can send
+It exposes 28 typed MCP tools, the legacy `apprise` router and the `rapprise` CLI. Agents can send
 tagged notifications through a preconfigured Apprise server, run one-off
 Apprise URL sends, and check upstream health through stdio MCP, Streamable HTTP
 MCP, or direct shell commands.
@@ -51,7 +51,7 @@ isolation, or passing upstream Apprise bearer tokens through MCP tool arguments.
 | Binary / CLI | `rapprise` |
 | npm package | `@dinglebear/rapprise` |
 | npm binary aliases | `apprise-rmcp`, `rapprise` |
-| MCP tool | `apprise` |
+| MCP tools | 28 typed operations plus the legacy `apprise` router |
 | Config home | `~/.apprise` on hosts, `/data` in containers |
 | Env prefixes | `APPRISE_*`, `APPRISE_MCP_*`, `APPRISE_RMCP_*` for npm launcher controls |
 
@@ -74,15 +74,15 @@ the short Rust CLI name `rapprise`.
 
 | Path | Command | Best for | Notes |
 |---|---|---|---|
-| npm / npx | `npx -y @dinglebear/rapprise --help` | Linux/Windows x86_64 clients. | Verifies the release archive SHA-256 before atomic install. |
-| Release installer | [Verified installer procedure](#verified-release-installer) | Linux x86_64 without Node. | Verifies checksum and offline provenance before executing installer code. |
+| npm / npx | `npx -y @dinglebear/rapprise --help` | Linux/Windows x86_64 and Apple Silicon clients. | Verifies the release archive SHA-256 before atomic install. |
+| Release installer | [Verified installer procedure](#verified-release-installer) | Linux x86_64 and Apple Silicon without Node. | Verifies checksum and offline provenance before executing installer code. |
 | Docker / Compose | `docker compose up -d` | Shared HTTP MCP deployments. | Reads `.env` and exposes container port `40050`. Needs the external network first — see [Deployment](#docker--compose). |
 | Build from source | `cargo build --release` | Development and audits. | Produces `target/release/rapprise`. |
 | Plugin | `just build-plugin && claude plugin install ./plugins/apprise` | Claude Code from this checkout. | Bundled `rapprise` stdio plugin. Ships no hooks. |
 
 Releases publish SHA-256 files and offline GitHub build-provenance bundles. The
 installers verify both the checksum and provenance identity with GitHub CLI 2.68+.
-The npm launcher supports x86_64 Linux and Windows release assets.
+The npm launcher supports x86_64 Linux and Windows plus native Apple Silicon (macOS arm64) release assets.
 
 ### npm / npx
 
@@ -121,7 +121,9 @@ base="https://github.com/dinglebear-ai/rapprise/releases/download/${version}/rap
 curl -fsSLO "$base"
 curl -fsSLO "$base.sha256"
 curl -fsSLO "$base.sigstore.json"
+# Linux
 sha256sum --check rapprise-installer.sh.sha256
+# macOS: use shasum -a 256 -c rapprise-installer.sh.sha256 instead
 gh attestation verify rapprise-installer.sh \
   --repo dinglebear-ai/rapprise \
   --bundle rapprise-installer.sh.sigstore.json \
@@ -136,7 +138,7 @@ the attestation at build time. Releases cut before the repository moved to the
 `dinglebear-ai` org are attested as `jmagar/rapprise`; use `dinglebear-ai/rapprise`
 for releases cut afterwards.
 
-The npm launcher supports Windows x86_64 only when GitHub CLI 2.68+ is installed
+The npm launcher on Windows x86_64 requires GitHub CLI 2.68+ to be installed
 and `gh.exe` is available on `PATH`; provenance verification is not skipped.
 
 ### Build From Source
@@ -277,8 +279,41 @@ secret storage.
 
 ## MCP Tool Reference
 
-One MCP tool is exposed: `apprise`. Pass the required `action` argument to select
-the operation.
+Prefer one typed operation per call. The names below share the prefix
+`apprise_` and take **no** `action` parameter. Discover input schemas via
+`tools/list` or `apprise://schema/mcp-tool`.
+
+| Scope | Tool suffixes |
+|---|---|
+| Local help | `help` |
+| Notify or admin | `status`, `health`, `config_health`, `details`, `notify`, `notify_url` |
+| Admin | `metrics`, `configs`, `config_auth`, `destinations`, `resolve`, `config_move`, `config_delete` |
+| Admin | `reminders`, `reminder_list`, `reminder_get`, `reminder_create`, `reminder_replace`, `reminder_update`, `reminder_delete`, `reminder_test`, `reminder_skip`, `reminder_preview`, `reminder_holidays`, `reminder_diagnostics`, `reminder_limits`, `reminder_set_limits` |
+
+For example, `apprise_notify` with
+`{"key":"ops","tag":"db","body":"Backup complete","type":"success"}`
+posts to `/notify/ops` with the **filter** `db`. Omit the key for server
+defaults. Use non-secret URLs only for `notify_url` and `resolve` (arrays).
+Send results report HTTP acceptance, not delivery. Config moves, deletes and
+test sends require `confirm: true`. A test send is a real notification.
+
+For reminders, pass `key`, an item `id` when needed, and changes in `fields`,
+e.g. `{"key":"ops","fields":{"body":"Check backup","when":{"cron":"0 0 9 * * Mon-Fri"}}}`.
+Use `reminder_update` for partial changes; `reminder_replace` requires
+`fields.when` and can clear omitted fields. Schedules execute upstream.
+Check `config_health` for availability. Metadata excludes destination URLs,
+message text and raw logs. Very large catalogs may need a higher
+`APPRISE_MAX_RESPONSE_BYTES` within the configured limits.
+
+Based on the [Apprise API contract](https://github.com/caronc/apprise-api/blob/d946c99b9f19b7bef3ed4bd35fa22a1f8baa5eda/swagger.yaml).
+Older servers may lack these endpoints. Browser sessions, QR provisioning,
+auth writes, raw config reads and uploads, attachment transfers, live log
+streams and per-reminder custom destination URLs are out of scope.
+
+### Legacy router
+
+The original `apprise` tool still takes a required `action`. Its historical
+`tag` argument selects a configuration ID, not a filter.
 
 ### Read Actions
 
@@ -292,7 +327,7 @@ the operation.
 
 | Action | Description | Required params | Optional params |
 |---|---|---|---|
-| `notify` | Send to a configured Apprise tag, or all configured services when `tag` is omitted. | `body` | `tag`, `title`, `type` |
+| `notify` | Select the config ID using the legacy `tag` field or omit it for defaults. | `body` | `tag`, `title`, `type` |
 | `notify_url` | Send a stateless one-off notification to one or more Apprise URL schemas. | `urls`, `body` | `title`, `type` |
 
 ### Notification Types
@@ -384,6 +419,7 @@ See [the complete inventory](docs/INVENTORY.md).
 | `APPRISE_MCP_PUBLIC_URL` | empty | Public URL for OAuth metadata and protected-resource discovery. |
 | `APPRISE_MCP_GOOGLE_CLIENT_ID` | empty | Google OAuth client ID. |
 | `APPRISE_MCP_GOOGLE_CLIENT_SECRET` | empty | Google OAuth client secret. |
+| `APPRISE_MCP_TOKEN_ENCRYPTION_KEY` | required for OAuth | Persistent random 32-byte key encoded as 64 hex digits. Store securely, never rotate casually. |
 | `APPRISE_MCP_AUTH_ADMIN_EMAIL` | empty | Initial/admin OAuth email. |
 | `APPRISE_MCP_ALLOWED_HOSTS` | empty | Additional accepted HTTP Host values. |
 | `APPRISE_MCP_ALLOWED_ORIGINS` | empty | Additional CORS origins for HTTP MCP. |
@@ -554,7 +590,7 @@ exposing the server beyond loopback.
 
 ### Plugin
 
-The plugin is bundled stdio and ships no Claude Code hooks — nothing runs
+The legacy plugin is bundled stdio and ships no Claude Code hooks — nothing runs
 automatically on session start, so run setup yourself once:
 
 ```bash
@@ -562,6 +598,14 @@ just build-plugin
 claude plugin install ./plugins/apprise
 rapprise setup check
 ```
+
+Portable native plugins are available at `plugins/apprise/claude` and
+`plugins/apprise/codex`. They use Agent Plugins 1.0 manifests plus native
+client metadata and launch the installed binary `rapprise mcp` from PATH.
+Build locally using `cargo build --release` and add the binary to PATH, or install the release package on a supported platform. Configure secrets through
+the client environment. No automatic setup/installation hooks are shipped.
+The checkout contract checks manifests and skill parity and exercises the
+locally built stdio binary, without installing clients or downloading packages.
 
 ## Troubleshooting
 

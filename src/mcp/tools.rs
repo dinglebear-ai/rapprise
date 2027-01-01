@@ -16,13 +16,17 @@ pub(super) enum ToolError {
     InvalidNotifyType(String),
     #[error("unknown apprise action: {0}; use action=help for documentation")]
     UnknownAction(String),
+    #[error("invalid or missing tool fields; check the tool schema")]
+    InvalidFields,
+    #[error("unexpected upstream response")]
+    InvalidResponse,
     #[error(transparent)]
     Service(#[from] ServiceError),
 }
 
 impl ToolError {
     pub fn is_validation(&self) -> bool {
-        !matches!(self, Self::Service(_))
+        !matches!(self, Self::Service(_) | Self::InvalidResponse)
     }
 }
 
@@ -33,7 +37,7 @@ pub(super) async fn execute_tool(
 ) -> Result<Value, ToolError> {
     match name {
         "apprise" => dispatch(state, args).await,
-        _ => Err(ToolError::UnknownTool(name.into())),
+        _ => super::operations::execute(state, name, args).await,
     }
 }
 
@@ -90,7 +94,7 @@ fn parse_notify_type(args: &Value) -> Result<NotifyType, ToolError> {
     }
 }
 
-const HELP_TEXT: &str = r#"# apprise MCP Tool
+pub(super) const HELP_TEXT: &str = r#"# apprise MCP Tool
 
 Send push notifications via the Apprise API server.
 Set the required `action` argument to select the operation.
@@ -102,7 +106,7 @@ Send a notification to one or all configured Apprise services.
 
 Required: `body`
 Optional:
-  - `tag`   — send only to services under this tag (omit = send to all)
+  - `tag`   — legacy configuration ID (omit for server defaults); use apprise_notify for tag filters
   - `title` — notification title
   - `type`  — info (default) | success | warning | failure
 

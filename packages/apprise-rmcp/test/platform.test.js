@@ -22,6 +22,13 @@ test("maps supported platforms to release assets", () => {
   });
 });
 
+test("maps Apple Silicon to native release asset", () => {
+  assert.deepEqual(targetFor("darwin", "arm64"), {
+    asset: "rapprise-macos-arm64.tar.gz", binary: "rapprise",
+  });
+  assert.throws(() => targetFor("darwin", "x64"), /Unsupported platform/);
+});
+
 test("rejects unsupported platforms", () => {
   assert.throws(() => targetFor("linux", "ppc64"), /Unsupported platform/);
 });

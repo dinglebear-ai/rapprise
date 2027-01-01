@@ -51,4 +51,19 @@ while IFS= read -r skill_file; do
 done < <(find "${skills_dir}" -mindepth 2 -maxdepth 2 -name SKILL.md | sort)
 (( skill_count > 0 )) || { echo "MISSING: ${skills_dir}/*/SKILL.md"; exit 1; }
 
+# Both portable packages mirror the Labby Agent Plugins 1.0 layout and
+# neither depends on a Claude-only environment variable.
+for host in claude codex; do
+  native="${plugin_root}/${host}"
+  jq -e '.["$schema"] == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"' "${native}/plugin.json" >/dev/null
+  for config in "${native}/mcp.json" "${native}/.mcp.json"; do
+    jq -e '.mcpServers.apprise == {"type":"stdio","command":"rapprise","args":["mcp"]}' "$config" >/dev/null
+  done
+  cmp "${skills_dir}/apprise/SKILL.md" "${native}/skills/apprise/SKILL.md"
+done
+jq -e '.mcpServers == "./.codex-mcp.json"' "${codex_manifest}" >/dev/null
+jq -e '.mcpServers.apprise == {"type":"stdio","command":"rapprise","args":["mcp"]}' "${plugin_root}/.codex-mcp.json" >/dev/null
+cmp "${skills_dir}/apprise/SKILL.md" "${plugin_root}/claude/.claude/skills/apprise/SKILL.md"
+cmp "${skills_dir}/apprise/SKILL.md" "${plugin_root}/codex/.agents/skills/apprise/SKILL.md"
+
 echo "OK"

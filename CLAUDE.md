@@ -11,7 +11,7 @@
 - Executable: `rapprise`
 - MCP HTTP port: `40050`
 - Upstream default: `http://localhost:8000` (Apprise API server, 80+ backends)
-- One `apprise` tool: `notify`, `notify_url`, `health`, `status`, `help`
+- 28 typed `apprise_*` tools plus the legacy `apprise` router: `notify`, `notify_url`, `health`, `status`, `help`
 - Prompt: `send_alert`
 - Data: `${APPRISE_HOME:-~/.apprise}` on hosts, `/data` in containers
 - Registry identity: `ai.dinglebear/rapprise`
@@ -22,11 +22,11 @@ destinations, schedule sends, or retry beyond upstream behavior.
 ## Workspace layout
 
 Two-member Cargo workspace (`resolver = "3"`): the root `apprise-mcp` package
-and `xtask`. Both inherit Rust 1.97.1, edition 2024, metadata, dependencies,
+and `xtask`. Both inherit Rust 1.99.1, edition 2024, metadata, dependencies,
 and fleet lints from the workspace tables. `rmcp` is exactly pinned to
-`3.0.0-beta.2`, matching `Cargo.lock`.
+`3.17.1`, matching `Cargo.lock`.
 
-`lab-auth` comes from `github.com/dinglebear-ai/labby.git` at a pinned rev.
+`lab-auth` aliases the `labby-auth` package from `github.com/dinglebear-ai/labby.git` at a pinned rev.
 
 ## Architecture
 
@@ -76,7 +76,7 @@ Note the recipe is `build-plugin`, not `plugin-build`.
 ## Plugin contract
 
 `plugins/apprise` is the only plugin source and is a bundled stdio plugin.
-`.mcp.json` launches `${CLAUDE_PLUGIN_ROOT}/bin/rapprise mcp`. Build the bundled
+`.mcp.json` launches `${CLAUDE_PLUGIN_ROOT}/bin/rapprise mcp`. The portable Claude/Codex packages use the installed `rapprise mcp` binary on PATH; see the native manifests and shared skill. Build the bundled
 binary with `just build-plugin` before installing from a checkout.
 
 **The plugin ships no Claude Code hooks.** There is no `hooks/` directory and

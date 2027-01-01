@@ -100,6 +100,8 @@ pub struct AuthConfig {
     pub public_url: Option<String>,
     pub google_client_id: Option<String>,
     pub google_client_secret: Option<String>,
+    #[serde(skip_serializing)]
+    pub token_encryption_key: Option<String>,
     pub admin_email: String,
     pub allowed_emails: Vec<String>,
     pub sqlite_path: String,
@@ -233,6 +235,7 @@ impl Default for AuthConfig {
             public_url: None,
             google_client_id: None,
             google_client_secret: None,
+            token_encryption_key: None,
             admin_email: String::new(),
             allowed_emails: Vec::new(),
             sqlite_path: default_auth_sqlite_path(),
@@ -327,6 +330,11 @@ impl Config {
             vars,
             "APPRISE_MCP_GOOGLE_CLIENT_SECRET",
             &mut self.mcp.auth.google_client_secret,
+        );
+        set_option(
+            vars,
+            "APPRISE_MCP_TOKEN_ENCRYPTION_KEY",
+            &mut self.mcp.auth.token_encryption_key,
         );
         set_string(
             vars,
