@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [0.4.1](https://github.com/dinglebear-ai/rapprise/compare/v0.4.0...v0.4.1) (2027-01-01)
+
+
+### Fixed
+
+* **release:** qualify hosted platform builds and patch runtime image ([#48](https://github.com/dinglebear-ai/rapprise/issues/48)) ([b0997cb](https://github.com/dinglebear-ai/rapprise/commit/b0997cbcc9d20eafd6fb74b88437b7a8f77cb18d))
+
 ## [0.4.0](https://github.com/dinglebear-ai/rapprise/compare/v0.3.0...v0.4.0) (2027-01-01)
 
 
