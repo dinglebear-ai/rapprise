@@ -185,3 +185,27 @@ fn plugin_hook_maps_plugin_options_into_env() {
         "APPRISE_URL option should map into APPRISE_URL; blocking: {blocking:?}"
     );
 }
+
+#[test]
+fn oauth_setup_requires_persistent_encryption_key() {
+    let dir = tempdir().unwrap();
+    let mut cmd = base_command(dir.path());
+    let output = cmd
+        .env("APPRISE_MCP_AUTH_MODE", "oauth")
+        .env("APPRISE_MCP_PUBLIC_URL", "https://apprise.example.test")
+        .env("APPRISE_MCP_GOOGLE_CLIENT_ID", "test-client")
+        .env("APPRISE_MCP_GOOGLE_CLIENT_SECRET", "test-secret")
+        .env("APPRISE_MCP_AUTH_ADMIN_EMAIL", "admin@example.test")
+        .args(["setup", "plugin-hook", "--no-repair"])
+        .output()
+        .unwrap();
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(
+        report["blocking_failures"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["code"] == "missing_oauth_token_encryption_key")
+    );
+    assert!(!dir.path().join(".env").exists());
+}

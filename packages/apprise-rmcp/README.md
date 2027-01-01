@@ -417,6 +417,7 @@ See [the complete inventory](docs/INVENTORY.md).
 | `APPRISE_MCP_PUBLIC_URL` | empty | Public URL for OAuth metadata and protected-resource discovery. |
 | `APPRISE_MCP_GOOGLE_CLIENT_ID` | empty | Google OAuth client ID. |
 | `APPRISE_MCP_GOOGLE_CLIENT_SECRET` | empty | Google OAuth client secret. |
+| `APPRISE_MCP_TOKEN_ENCRYPTION_KEY` | required for OAuth | Persistent random 32-byte key encoded as 64 hex digits. Store securely, never rotate casually. |
 | `APPRISE_MCP_AUTH_ADMIN_EMAIL` | empty | Initial/admin OAuth email. |
 | `APPRISE_MCP_ALLOWED_HOSTS` | empty | Additional accepted HTTP Host values. |
 | `APPRISE_MCP_ALLOWED_ORIGINS` | empty | Additional CORS origins for HTTP MCP. |

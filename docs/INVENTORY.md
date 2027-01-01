@@ -114,3 +114,7 @@ allowed accounts and redirect URIs, and monitor authentication failures.
 The new signing-key implementation retires the legacy RSA key and generates an
 Ed25519 key on first OAuth initialization. Existing OAuth sessions will need to
 sign in again; preserve the auth database and key files before an upgrade.
+
+OAuth also requires a new persistent `APPRISE_MCP_TOKEN_ENCRYPTION_KEY`
+(32 random bytes as 64 hex characters). Supply it through the normal secrets
+configuration before upgrading; retain it with the backed-up auth database.
