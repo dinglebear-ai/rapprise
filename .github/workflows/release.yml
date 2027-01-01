@@ -166,7 +166,7 @@ jobs:
           set -euo pipefail
           cargo build --release --locked --target aarch64-apple-darwin --bin rapprise
           file target/aarch64-apple-darwin/release/rapprise | grep -E 'Mach-O.*arm64'
-          lipo -verify_arch arm64 target/aarch64-apple-darwin/release/rapprise
+          lipo target/aarch64-apple-darwin/release/rapprise -verify_arch arm64
           target/aarch64-apple-darwin/release/rapprise --version
           # The logging tests intentionally reject symlinked ancestors.
           # macOS's default /var TMPDIR is an alias; use a physical job-private path.

@@ -67,13 +67,13 @@ for required in [
     'TMPDIR="$(cd "$test_tmp" && pwd -P)"',
     "cargo test --workspace --all-features --locked",
     "file target/aarch64-apple-darwin/release/rapprise",
-    "lipo -verify_arch arm64 target/aarch64-apple-darwin/release/rapprise",
+    "lipo target/aarch64-apple-darwin/release/rapprise -verify_arch arm64",
 ]:
     if required not in release:
         errors.append(f"release.yml: missing native build/test marker {required!r}")
 if "cargo xwin" in release or "self-hosted" in release:
     errors.append("release.yml: native release builds must use GitHub-hosted platform runners")
-if release.find("file target/aarch64-apple-darwin/release/rapprise") >= release.find("lipo -verify_arch"):
+if release.find("file target/aarch64-apple-darwin/release/rapprise") >= release.find("lipo target/aarch64-apple-darwin/release/rapprise -verify_arch arm64"):
     errors.append("release.yml: inspect Mach-O type before running lipo")
 
 recipe = Path("config/Dockerfile").read_text()
