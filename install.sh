@@ -32,8 +32,12 @@ curl "${curl_args[@]}" "$base" -o "$temporary_dir/rapprise-installer.sh"
 curl "${curl_args[@]}" "$base.sha256" -o "$temporary_dir/rapprise-installer.sh.sha256"
 curl "${curl_args[@]}" "$base.sigstore.json" -o "$temporary_dir/rapprise-installer.sh.sigstore.json"
 expected="$(awk 'NR == 1 {print $1}' "$temporary_dir/rapprise-installer.sh.sha256")"
-actual="$(sha256sum "$temporary_dir/rapprise-installer.sh" | awk '{print $1}')"
-[[ "$expected" =~ ^[0-9a-fA-F]{64}$ && "${actual,,}" == "${expected,,}" ]] || {
+if command -v sha256sum >/dev/null 2>&1; then
+  actual="$(sha256sum "$temporary_dir/rapprise-installer.sh" | awk '{print $1}')"
+else
+  actual="$(shasum -a 256 "$temporary_dir/rapprise-installer.sh" | awk '{print $1}')"
+fi
+[[ "$expected" =~ ^[0-9a-fA-F]{64}$ && "$(printf '%s' "$actual" | tr '[:upper:]' '[:lower:]')" == "$(printf '%s' "$expected" | tr '[:upper:]' '[:lower:]')" ]] || {
   echo "error: installer checksum verification failed" >&2
   exit 1
 }

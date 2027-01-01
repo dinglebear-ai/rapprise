@@ -126,6 +126,7 @@ jobs:
       - run: bash scripts/check-version-sync.sh
       - run: bash scripts/validate-plugin-layout.sh
       - run: bash tests/docs-contract.sh
+      - run: bash tests/install-contract.sh
       - run: bash tests/rollout-container.sh
       - name: Install ShellCheck
         run: |

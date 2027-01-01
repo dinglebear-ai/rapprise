@@ -74,15 +74,15 @@ the short Rust CLI name `rapprise`.
 
 | Path | Command | Best for | Notes |
 |---|---|---|---|
-| npm / npx | `npx -y @dinglebear/rapprise --help` | Linux/Windows x86_64 clients. | Verifies the release archive SHA-256 before atomic install. |
-| Release installer | [Verified installer procedure](#verified-release-installer) | Linux x86_64 without Node. | Verifies checksum and offline provenance before executing installer code. |
+| npm / npx | `npx -y @dinglebear/rapprise --help` | Linux/Windows x86_64 and Apple Silicon clients. | Verifies the release archive SHA-256 before atomic install. |
+| Release installer | [Verified installer procedure](#verified-release-installer) | Linux x86_64 and Apple Silicon without Node. | Verifies checksum and offline provenance before executing installer code. |
 | Docker / Compose | `docker compose up -d` | Shared HTTP MCP deployments. | Reads `.env` and exposes container port `40050`. Needs the external network first — see [Deployment](#docker--compose). |
 | Build from source | `cargo build --release` | Development and audits. | Produces `target/release/rapprise`. |
 | Plugin | `just build-plugin && claude plugin install ./plugins/apprise` | Claude Code from this checkout. | Bundled `rapprise` stdio plugin. Ships no hooks. |
 
 Releases publish SHA-256 files and offline GitHub build-provenance bundles. The
 installers verify both the checksum and provenance identity with GitHub CLI 2.68+.
-The npm launcher supports x86_64 Linux and Windows release assets.
+The npm launcher supports x86_64 Linux and Windows plus native Apple Silicon (macOS arm64) release assets.
 
 ### npm / npx
 
@@ -121,7 +121,9 @@ base="https://github.com/dinglebear-ai/rapprise/releases/download/${version}/rap
 curl -fsSLO "$base"
 curl -fsSLO "$base.sha256"
 curl -fsSLO "$base.sigstore.json"
+# Linux
 sha256sum --check rapprise-installer.sh.sha256
+# macOS: use shasum -a 256 -c rapprise-installer.sh.sha256 instead
 gh attestation verify rapprise-installer.sh \
   --repo dinglebear-ai/rapprise \
   --bundle rapprise-installer.sh.sigstore.json \
@@ -136,7 +138,7 @@ the attestation at build time. Releases cut before the repository moved to the
 `dinglebear-ai` org are attested as `jmagar/rapprise`; use `dinglebear-ai/rapprise`
 for releases cut afterwards.
 
-The npm launcher supports Windows x86_64 only when GitHub CLI 2.68+ is installed
+The npm launcher on Windows x86_64 requires GitHub CLI 2.68+ to be installed
 and `gh.exe` is available on `PATH`; provenance verification is not skipped.
 
 ### Build From Source

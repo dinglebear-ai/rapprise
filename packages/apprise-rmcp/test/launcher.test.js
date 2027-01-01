@@ -7,7 +7,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const test = require("node:test");
 
-test("launcher exits with the native child's terminating signal", { skip: process.platform !== "linux" || process.arch !== "x64" }, (t) => {
+test("launcher exits with the native child's terminating signal", { skip: !((process.platform === "linux" && process.arch === "x64") || (process.platform === "darwin" && process.arch === "arm64")) }, (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "rapprise-launcher-"));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
 

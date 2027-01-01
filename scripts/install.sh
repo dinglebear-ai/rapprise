@@ -60,8 +60,9 @@ target_asset() {
   arch="$(uname -m)"
   case "${os}:${arch}" in
     linux:x86_64|linux:amd64) printf '%s-x86_64.tar.gz' "${BINARY_NAME}" ;;
+    darwin:arm64|darwin:aarch64) printf '%s-macos-arm64.tar.gz' "${BINARY_NAME}" ;;
     mingw*:x86_64|msys*:x86_64|cygwin*:x86_64) printf '%s-windows-x86_64.tar.gz' "${BINARY_NAME}" ;;
-    *) echo "error: unsupported platform ${os}/${arch}; supported: linux/x86_64, windows/x86_64" >&2; exit 1 ;;
+    *) echo "error: unsupported platform ${os}/${arch}; supported: linux/x86_64, windows/x86_64, macos/arm64" >&2; exit 1 ;;
   esac
 }
 
@@ -108,7 +109,7 @@ if [[ ! "${expected}" =~ ^[0-9a-fA-F]{64}$ ]]; then
   exit 1
 fi
 actual="$(hash_file "${tmpdir}/${asset}")"
-if [[ "${actual,,}" != "${expected,,}" ]]; then
+if [[ "$(printf '%s' "$actual" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$expected" | tr '[:upper:]' '[:lower:]')" ]]; then
   echo "error: SHA256 mismatch for ${asset}" >&2
   exit 1
 fi
@@ -123,13 +124,13 @@ gh attestation verify "${tmpdir}/${asset}" \
     exit 1
   }
 
-mapfile -t entries < <(tar -tzf "${tmpdir}/${asset}")
-if (( ${#entries[@]} != 1 )) || [[ "${entries[0]#./}" != "${BINARY_NAME}" && "${entries[0]#./}" != "${BINARY_NAME}.exe" ]]; then
+entry="$(tar -tzf "${tmpdir}/${asset}")"
+if [[ "${entry#./}" != "${BINARY_NAME}" && "${entry#./}" != "${BINARY_NAME}.exe" ]]; then
   echo "error: archive must contain exactly one rapprise binary" >&2
   exit 1
 fi
 tar -xzf "${tmpdir}/${asset}" -C "${tmpdir}"
-binary="${tmpdir}/${entries[0]#./}"
+binary="${tmpdir}/${entry#./}"
 [[ -f "${binary}" && ! -L "${binary}" ]] || { echo "error: archive binary is not a regular file" >&2; exit 1; }
 
 mkdir -p "${INSTALL_DIR}"
