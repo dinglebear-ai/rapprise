@@ -101,6 +101,7 @@ impl AppriseClient {
 
         let client = Client::builder()
             .default_headers(headers)
+            .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(CONNECT_TIMEOUT)
             .timeout(REQUEST_TIMEOUT)
             .build()
@@ -169,6 +170,50 @@ impl AppriseClient {
             return Err(UpstreamError::HttpStatus { status, body });
         }
         Ok(parse_success_body(&body, false))
+    }
+
+    pub(crate) async fn request(
+        &self,
+        method: reqwest::Method,
+        path: &[&str],
+        data: &Value,
+        private: bool,
+    ) -> Result<(u16, String), UpstreamError> {
+        let _permit = self.acquire()?;
+        let url = self.endpoint(path, false)?;
+        let read = method == reqwest::Method::GET;
+        let accept = if path == ["metrics"] {
+            "text/plain"
+        } else {
+            "application/json"
+        };
+        let mut request = self
+            .client
+            .request(method, url)
+            .header(header::ACCEPT, accept);
+        if private {
+            request = request.query(&[("privacy", "1")]);
+        }
+        request = if read {
+            request.query(data)
+        } else if data.as_object().is_some_and(|o| !o.is_empty()) {
+            request.json(data)
+        } else {
+            request
+        };
+        let response = request
+            .send()
+            .await
+            .map_err(|e| UpstreamError::Request(e.without_url()))?;
+        let status = response.status();
+        if !status.is_success() {
+            return Err(UpstreamError::HttpStatus {
+                status,
+                body: "upstream response withheld".into(),
+            });
+        }
+        let body = self.read_bounded(response).await?;
+        Ok((status.as_u16(), body))
     }
 
     fn endpoint(&self, segments: &[&str], trailing_slash: bool) -> Result<Url, UpstreamError> {

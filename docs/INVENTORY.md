@@ -13,16 +13,16 @@ updated: "2026-07-30"
 | Repository/package | `apprise-rmcp` |
 | Rust crate/service | `apprise-mcp` |
 | Executable | `rapprise` |
-| MCP tool | `apprise` |
+| MCP tools | 28 typed operations plus the legacy `apprise` router |
 | MCP HTTP/liveness | `POST /mcp`, `GET /health`, port `40050` |
 | Upstream default | `http://localhost:8000` |
 | Registry identity | `ai.dinglebear/rapprise` |
 
-## MCP actions
+## Legacy MCP actions (see README for the typed catalog)
 
 | Action | Required | Optional | Effect |
 |---|---|---|---|
-| `notify` | `body` | `tag`, `title`, `type` | Send to tag, or all when omitted |
+| `notify` | `body` | `tag`, `title`, `type` | Send to configuration ID or use defaults when omitted |
 | `notify_url` | `urls`, `body` | `title`, `type` | One-off Apprise URLs |
 | `health` | none | none | Check upstream health |
 | `status` | none | none | Authenticated deployment and runtime status |

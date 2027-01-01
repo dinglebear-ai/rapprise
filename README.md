@@ -2,7 +2,7 @@
 
 Apprise notifications over MCP and CLI with authenticated stdio and HTTP transports.
 
-It exposes one MCP tool, `apprise`, plus the `rapprise` CLI. Agents can send
+It exposes 28 typed MCP tools, the legacy `apprise` router and the `rapprise` CLI. Agents can send
 tagged notifications through a preconfigured Apprise server, run one-off
 Apprise URL sends, and check upstream health through stdio MCP, Streamable HTTP
 MCP, or direct shell commands.
@@ -51,7 +51,7 @@ isolation, or passing upstream Apprise bearer tokens through MCP tool arguments.
 | Binary / CLI | `rapprise` |
 | npm package | `@dinglebear/rapprise` |
 | npm binary aliases | `apprise-rmcp`, `rapprise` |
-| MCP tool | `apprise` |
+| MCP tools | 28 typed operations plus the legacy `apprise` router |
 | Config home | `~/.apprise` on hosts, `/data` in containers |
 | Env prefixes | `APPRISE_*`, `APPRISE_MCP_*`, `APPRISE_RMCP_*` for npm launcher controls |
 
@@ -277,8 +277,41 @@ secret storage.
 
 ## MCP Tool Reference
 
-One MCP tool is exposed: `apprise`. Pass the required `action` argument to select
-the operation.
+Prefer one typed operation per call. The names below share the prefix
+`apprise_` and take **no** `action` parameter. Discover input schemas via
+`tools/list` or `apprise://schema/mcp-tool`.
+
+| Scope | Tool suffixes |
+|---|---|
+| Local help | `help` |
+| Notify or admin | `status`, `health`, `config_health`, `details`, `notify`, `notify_url` |
+| Admin | `metrics`, `configs`, `config_auth`, `destinations`, `resolve`, `config_move`, `config_delete` |
+| Admin | `reminders`, `reminder_list`, `reminder_get`, `reminder_create`, `reminder_replace`, `reminder_update`, `reminder_delete`, `reminder_test`, `reminder_skip`, `reminder_preview`, `reminder_holidays`, `reminder_diagnostics`, `reminder_limits`, `reminder_set_limits` |
+
+For example, `apprise_notify` with
+`{"key":"ops","tag":"db","body":"Backup complete","type":"success"}`
+posts to `/notify/ops` with the **filter** `db`. Omit the key for server
+defaults. Use non-secret URLs only for `notify_url` and `resolve` (arrays).
+Send results report HTTP acceptance, not delivery. Config moves, deletes and
+test sends require `confirm: true`. A test send is a real notification.
+
+For reminders, pass `key`, an item `id` when needed, and changes in `fields`,
+e.g. `{"key":"ops","fields":{"body":"Check backup","when":{"cron":"0 0 9 * * Mon-Fri"}}}`.
+Use `reminder_update` for partial changes; `reminder_replace` requires
+`fields.when` and can clear omitted fields. Schedules execute upstream.
+Check `config_health` for availability. Metadata excludes destination URLs,
+message text and raw logs. Very large catalogs may need a higher
+`APPRISE_MAX_RESPONSE_BYTES` within the configured limits.
+
+Based on the [Apprise API contract](https://github.com/caronc/apprise-api/blob/d946c99b9f19b7bef3ed4bd35fa22a1f8baa5eda/swagger.yaml).
+Older servers may lack these endpoints. Browser sessions, QR provisioning,
+auth writes, raw config reads and uploads, attachment transfers, live log
+streams and per-reminder custom destination URLs are out of scope.
+
+### Legacy router
+
+The original `apprise` tool still takes a required `action`. Its historical
+`tag` argument selects a configuration ID, not a filter.
 
 ### Read Actions
 
@@ -292,7 +325,7 @@ the operation.
 
 | Action | Description | Required params | Optional params |
 |---|---|---|---|
-| `notify` | Send to a configured Apprise tag, or all configured services when `tag` is omitted. | `body` | `tag`, `title`, `type` |
+| `notify` | Select the config ID using the legacy `tag` field or omit it for defaults. | `body` | `tag`, `title`, `type` |
 | `notify_url` | Send a stateless one-off notification to one or more Apprise URL schemas. | `urls`, `body` | `title`, `type` |
 
 ### Notification Types

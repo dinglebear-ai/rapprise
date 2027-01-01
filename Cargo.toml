@@ -19,6 +19,7 @@ dotenvy = "0.15.7"
 futures-util = "0.3"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
 rmcp = { version = "=3.1.0", default-features = false }
+schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"
@@ -85,6 +86,7 @@ rmcp = { workspace = true, features = [
 tower-http = { workspace = true, features = ["cors", "limit", "trace"] }
 
 # Serialization
+schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

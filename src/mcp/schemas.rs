@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 pub(super) const APPRISE_ACTIONS: &[&str] = &["notify", "notify_url", "health", "status", "help"];
 
 pub(super) fn tool_definitions() -> Vec<Value> {
-    vec![json!({
+    let mut tools = vec![json!({
         "name": "apprise",
         "description": "Send push notifications via the Apprise API server. Use action=help for documentation.",
         "inputSchema": {
@@ -20,7 +20,7 @@ pub(super) fn tool_definitions() -> Vec<Value> {
                 },
                 "tag": {
                     "type": "string",
-                    "description": "Apprise tag — send only to services under this tag. Omit to send to all services."
+                    "description": "Legacy configuration ID, not a delivery filter. Use apprise_notify for separate key and tag."
                 },
                 "title": {
                     "type": "string",
@@ -38,5 +38,7 @@ pub(super) fn tool_definitions() -> Vec<Value> {
             },
             "required": ["action"]
         }
-    })]
+    })];
+    tools.extend(super::operations::definitions());
+    tools
 }

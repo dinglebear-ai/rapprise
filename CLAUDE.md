@@ -11,7 +11,7 @@
 - Executable: `rapprise`
 - MCP HTTP port: `40050`
 - Upstream default: `http://localhost:8000` (Apprise API server, 80+ backends)
-- One `apprise` tool: `notify`, `notify_url`, `health`, `status`, `help`
+- 28 typed `apprise_*` tools plus the legacy `apprise` router: `notify`, `notify_url`, `health`, `status`, `help`
 - Prompt: `send_alert`
 - Data: `${APPRISE_HOME:-~/.apprise}` on hosts, `/data` in containers
 - Registry identity: `ai.dinglebear/rapprise`
@@ -24,7 +24,7 @@ destinations, schedule sends, or retry beyond upstream behavior.
 Two-member Cargo workspace (`resolver = "3"`): the root `apprise-mcp` package
 and `xtask`. Both inherit Rust 1.97.1, edition 2024, metadata, dependencies,
 and fleet lints from the workspace tables. `rmcp` is exactly pinned to
-`3.0.0-beta.2`, matching `Cargo.lock`.
+`3.1.0`, matching `Cargo.lock`.
 
 `lab-auth` comes from `github.com/dinglebear-ai/labby.git` at a pinned rev.
 

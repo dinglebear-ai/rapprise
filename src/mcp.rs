@@ -8,6 +8,7 @@ use crate::{
     observability::{Counters, ServerClock},
 };
 
+mod operations;
 mod prompts;
 mod rmcp_server;
 mod routes;
