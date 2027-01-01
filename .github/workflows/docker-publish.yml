@@ -23,9 +23,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Require a versioned tag on main
@@ -37,7 +37,9 @@ jobs:
             echo "::error::invalid release tag: $RELEASE_TAG"
             exit 1
           }
-          git fetch origin main
+          git fetch origin main --tags
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")" = "$GITHUB_SHA"
           git merge-base --is-ancestor HEAD origin/main
 
   container:
@@ -49,9 +51,9 @@ jobs:
       id-token: write
       attestations: write
       security-events: write
-    uses: dinglebear-ai/workflows/.github/workflows/hosted-container-release.yml@453c5def1705d1abc0c78130488ad986c5c8c9a3
+    uses: dinglebear-ai/workflows/.github/workflows/hosted-container-release.yml@2b3ffb0e3d961eb38b4a4299afdeeebbdda56b93
     with:
-      checkout-ref: ${{ github.event.release.tag_name }}
+      checkout-ref: ${{ github.sha }}
       image: ghcr.io/dinglebear-ai/rapprise
       release-tag: ${{ github.event.release.tag_name }}
       dockerfile: config/Dockerfile
@@ -70,9 +72,9 @@ jobs:
     permissions:
       packages: write
     steps:
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}

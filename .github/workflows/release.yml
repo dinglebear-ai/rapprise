@@ -52,14 +52,19 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release-meta.outputs.tag_ref }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Require tag commit on main
+        env:
+          RELEASE_TAG_REF: ${{ needs.release-meta.outputs.tag_ref }}
         run: |
-          git fetch origin main
+          set -euo pipefail
+          git fetch origin main --tags
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse "${RELEASE_TAG_REF}^{commit}")" = "$GITHUB_SHA"
           git merge-base --is-ancestor HEAD origin/main
       - name: Validate every release version before publication
         env:
@@ -68,7 +73,7 @@ jobs:
       - name: Install Rust and kache
         uses: ./.github/actions/setup-rust-kache
         with:
-          s3-endpoint: ${{ vars.KACHE_S3_ENDPOINT }}
+          enable-cache: false
           components: rustfmt,clippy
       - uses: taiki-e/install-action@6d9ce389421e24f7b73aff5e841bbe5a6b4c974c # nextest
         with:
@@ -76,7 +81,7 @@ jobs:
       - uses: taiki-e/install-action@6d9ce389421e24f7b73aff5e841bbe5a6b4c974c # cargo-audit
         with:
           tool: cargo-audit@0.22.2
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - run: cargo fmt --all -- --check
@@ -111,6 +116,7 @@ jobs:
             artifact: rapprise-windows-x86_64.exe
             archive: rapprise-windows-x86_64.tar.gz
             ext: ".exe"
+            runner: windows-2025
           - target: aarch64-apple-darwin
             artifact: rapprise-macos-arm64
             archive: rapprise-macos-arm64.tar.gz
@@ -119,63 +125,67 @@ jobs:
     runs-on: ${{ matrix.runner || 'ubuntu-24.04' }}
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release-meta.outputs.tag_ref }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Install Rust and kache
         uses: ./.github/actions/setup-rust-kache
         with:
-          s3-endpoint: ${{ vars.KACHE_S3_ENDPOINT }}
+          enable-cache: false
           targets: ${{ matrix.target }}
-      - name: Ensure Windows target is installed for the active toolchain
+      - name: Install verified NASM on native Windows
         if: matrix.target == 'x86_64-pc-windows-msvc'
-        shell: bash
+        shell: pwsh
         run: |
-          set -euo pipefail
-          active_toolchain="$(rustup show active-toolchain | awk '{print $1}')"
-          rustup target add --toolchain "${active_toolchain}" "${{ matrix.target }}"
-      - name: Install and normalize Windows cross-linker tools
-        if: matrix.target == 'x86_64-pc-windows-msvc'
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y clang lld llvm nasm
-          for tool in llvm-lib clang-cl lld-link; do
-            if command -v "$tool" >/dev/null 2>&1; then
-              continue
-            fi
-            candidate="$(find /usr/bin -maxdepth 1 -name "${tool}-*" -print | sort -V | tail -n 1)"
-            if [[ -z "$candidate" ]]; then
-              echo "::error::Unable to locate ${tool} after installing LLVM"
-              exit 1
-            fi
-            sudo ln -sf "$candidate" "/usr/local/bin/${tool}"
-          done
-          llvm-lib --version
-          clang-cl --version
-          lld-link --version
-      - uses: taiki-e/install-action@6d9ce389421e24f7b73aff5e841bbe5a6b4c974c # cargo-xwin
-        if: matrix.target == 'x86_64-pc-windows-msvc'
-        with:
-          tool: cargo-xwin@0.20.2
+          $ErrorActionPreference = "Stop"
+          $archive = Join-Path $env:RUNNER_TEMP "nasm-2.16.03-win64.zip"
+          $directory = Join-Path $env:RUNNER_TEMP "rapprise-nasm"
+          Invoke-WebRequest -Uri "https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/win64/nasm-2.16.03-win64.zip" -OutFile $archive
+          $sha = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($sha -ne "3ee4782247bcb874378d02f7eab4e294a84d3d15f3f6ee2de2f47a46aa7226e6") {
+            throw "NASM archive checksum mismatch"
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $directory
+          $bin = Join-Path $directory "nasm-2.16.03"
+          & (Join-Path $bin "nasm.exe") -v
+          if ($LASTEXITCODE -ne 0) { throw "NASM verification failed" }
+          $bin >> $env:GITHUB_PATH
       - name: Build Linux
         if: matrix.target == 'x86_64-unknown-linux-gnu'
         run: cargo build --release --locked --target ${{ matrix.target }} --bin rapprise
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.target == 'aarch64-apple-darwin'
+        with:
+          node-version: 22
+          package-manager-cache: false
       - name: Build and verify Apple Silicon
         if: matrix.target == 'aarch64-apple-darwin'
+        shell: bash
         run: |
+          set -euo pipefail
           cargo build --release --locked --target aarch64-apple-darwin --bin rapprise
           file target/aarch64-apple-darwin/release/rapprise | grep -E 'Mach-O.*arm64'
+          lipo target/aarch64-apple-darwin/release/rapprise -verify_arch arm64
           target/aarch64-apple-darwin/release/rapprise --version
+          # The logging tests intentionally reject symlinked ancestors.
+          # macOS's default /var TMPDIR is an alias; use a physical job-private path.
+          test_tmp="$(mktemp -d "${RUNNER_TEMP}/rapprise-tests.XXXXXX")"
+          TMPDIR="$(cd "$test_tmp" && pwd -P)"
+          export TMPDIR
           cargo test --workspace --all-features --locked
           npm test --prefix packages/apprise-rmcp
           npm run check --prefix packages/apprise-rmcp
       - name: Build Windows
         if: matrix.target == 'x86_64-pc-windows-msvc'
-        run: cargo xwin build --release --locked --target ${{ matrix.target }} --bin rapprise
+        shell: pwsh
+        run: |
+          cargo build --release --locked --target x86_64-pc-windows-msvc --bin rapprise
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & target/x86_64-pc-windows-msvc/release/rapprise.exe --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Stage archive and published digest
+        shell: bash
         run: |
           set -euo pipefail
           cp "target/${{ matrix.target }}/release/rapprise${{ matrix.ext }}" "${{ matrix.artifact }}"
@@ -189,12 +199,15 @@ jobs:
           fi
       - id: attestation
         name: Attest the exact archive consumed by installers
-        uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661 # v3
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ matrix.archive }}
       - name: Stage offline attestation bundle
-        run: cp "${{ steps.attestation.outputs.bundle-path }}" "${{ matrix.archive }}.sigstore.json"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        shell: bash
+        env:
+          BUNDLE_PATH: ${{ steps.attestation.outputs.bundle-path }}
+        run: cp -- "$BUNDLE_PATH" "${{ matrix.archive }}.sigstore.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.archive }}
           path: |
@@ -211,19 +224,19 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release-meta.outputs.tag_ref }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - run: |
           cp scripts/install.sh rapprise-installer.sh
           sha256sum rapprise-installer.sh > rapprise-installer.sh.sha256
       - id: attestation
-        uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661 # v3
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: rapprise-installer.sh
       - run: cp "${{ steps.attestation.outputs.bundle-path }}" rapprise-installer.sh.sigstore.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rapprise-installer
           path: |
@@ -238,7 +251,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist/release-assets
           merge-multiple: true
@@ -259,9 +272,9 @@ jobs:
   npm:
     name: Publish @dinglebear/rapprise to npm
     needs: [release-meta, preflight, publish-release]
-    uses: dinglebear-ai/workflows/.github/workflows/npm-trusted-publish.yml@453c5def1705d1abc0c78130488ad986c5c8c9a3
+    uses: dinglebear-ai/workflows/.github/workflows/npm-trusted-publish.yml@2b3ffb0e3d961eb38b4a4299afdeeebbdda56b93
     with:
-      checkout-ref: ${{ needs.release-meta.outputs.tag_ref }}
+      checkout-ref: ${{ github.sha }}
       expected-version: ${{ needs.release-meta.outputs.version }}
       working-directory: packages/apprise-rmcp
       cache-dependency-path: packages/apprise-rmcp/package.json
