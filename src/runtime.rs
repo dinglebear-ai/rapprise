@@ -189,7 +189,7 @@ pub async fn build_oauth_state(
     for email in configured.difference(&existing_emails) {
         state
             .store
-            .add_allowed_user(email, "config", created_at)
+            .add_allowed_user(email, "config", "member", created_at)
             .await
             .map_err(|source| RuntimeError::OAuthAllowlist {
                 email: email.clone(),
@@ -332,7 +332,7 @@ mod tests {
         let initial = build_oauth_state(&config).await.unwrap();
         initial
             .store
-            .add_allowed_user("manual@example.test", "admin", 1)
+            .add_allowed_user("manual@example.test", "admin", "member", 1)
             .await
             .unwrap();
         drop(initial);

@@ -104,10 +104,13 @@ archive against the release workflow and tag and require GitHub CLI 2.68+.
 Crate, npm package, registry package, `server.json`, release manifest, Git tag,
 and assets are coupled. Release Please updates them together.
 
-## Temporary security exception
+## Dependency security
 
-`RUSTSEC-2023-0071` is currently accepted only because it is inherited through
-`lab-auth`/`jsonwebtoken` and no compatible fixed RSA release is available.
-This exception was reviewed on 2026-09-23 and expires on 2026-10-23. Until replacement, keep OAuth registration/authorization
-rate limits enabled, restrict allowed accounts and redirect URIs, and monitor
-auth failures. A release must not silently extend this acceptance.
+The expired RSA advisory exception has been removed. The pinned labby-auth
+uses EdDSA and AWS-LC JWT verification without the RustCrypto RSA dependency.
+Keep OAuth registration and authorization rate limits enabled, restrict
+allowed accounts and redirect URIs, and monitor authentication failures.
+
+The new signing-key implementation retires the legacy RSA key and generates an
+Ed25519 key on first OAuth initialization. Existing OAuth sessions will need to
+sign in again; preserve the auth database and key files before an upgrade.

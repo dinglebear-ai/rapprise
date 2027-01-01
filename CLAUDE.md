@@ -22,11 +22,11 @@ destinations, schedule sends, or retry beyond upstream behavior.
 ## Workspace layout
 
 Two-member Cargo workspace (`resolver = "3"`): the root `apprise-mcp` package
-and `xtask`. Both inherit Rust 1.97.1, edition 2024, metadata, dependencies,
+and `xtask`. Both inherit Rust 1.99.1, edition 2024, metadata, dependencies,
 and fleet lints from the workspace tables. `rmcp` is exactly pinned to
-`3.1.0`, matching `Cargo.lock`.
+`3.11.0`, matching `Cargo.lock`.
 
-`lab-auth` comes from `github.com/dinglebear-ai/labby.git` at a pinned rev.
+`lab-auth` aliases the `labby-auth` package from `github.com/dinglebear-ai/labby.git` at a pinned rev.
 
 ## Architecture
 
