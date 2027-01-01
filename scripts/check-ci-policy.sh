@@ -22,7 +22,7 @@ for workflow in sorted(workflow_dir.glob("*.yml")):
 docker = (workflow_dir / "docker-publish.yml").read_text()
 for required in [
     "release:\n    types: [published]",
-    "dinglebear-ai/workflows/.github/workflows/hosted-container-release.yml@453c5def1705d1abc0c78130488ad986c5c8c9a3",
+    "dinglebear-ai/workflows/.github/workflows/hosted-container-release.yml@2b3ffb0e3d961eb38b4a4299afdeeebbdda56b93",
     "security-events: write",
     "needs: preflight",
     "git merge-base --is-ancestor HEAD origin/main",
@@ -44,7 +44,9 @@ if "workflow_dispatch:" in release:
         '[[ "$EVENT_REF" == "$tag_ref" ]]',
         'dispatch with --ref ${tag}',
         'echo "tag_ref=$tag_ref"',
-        "ref: ${{ needs.release-meta.outputs.tag_ref }}",
+        "ref: ${{ github.sha }}",
+        "RELEASE_TAG_REF: ${{ needs.release-meta.outputs.tag_ref }}",
+        'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"',
     ]:
         if required not in release:
             errors.append(
@@ -55,10 +57,33 @@ preflight = release.find("preflight:")
 build = release.find("build:")
 if preflight < 0 or build < preflight or "needs: [release-meta, preflight]" not in release:
     errors.append("release.yml: build/publish jobs must depend on complete preflight")
+# Platform-specific release tests must run on native hosted runners. A
+# canonical temporary directory on macOS preserves the symlink refusal tests.
+for required in [
+    "runner: windows-2025",
+    "runner: macos-15",
+    "Get-FileHash $archive -Algorithm SHA256",
+    "cargo build --release --locked --target x86_64-pc-windows-msvc",
+    'TMPDIR="$(cd "$test_tmp" && pwd -P)"',
+    "cargo test --workspace --all-features --locked",
+    "file target/aarch64-apple-darwin/release/rapprise",
+    "lipo -verify_arch arm64 target/aarch64-apple-darwin/release/rapprise",
+]:
+    if required not in release:
+        errors.append(f"release.yml: missing native build/test marker {required!r}")
+if "cargo xwin" in release or "self-hosted" in release:
+    errors.append("release.yml: native release builds must use GitHub-hosted platform runners")
+if release.find("file target/aarch64-apple-darwin/release/rapprise") >= release.find("lipo -verify_arch"):
+    errors.append("release.yml: inspect Mach-O type before running lipo")
+
+recipe = Path("config/Dockerfile").read_text()
+if recipe.count("apt-get dist-upgrade -y --no-install-recommends") != 2:
+    errors.append("config/Dockerfile: both builder and runtime must apply available package updates")
+
 if "NODE_AUTH_TOKEN" in release or "NPM_TOKEN" in release:
     errors.append("release.yml: npm publication must use trusted publishing, not a long-lived token")
 for required in [
-    "dinglebear-ai/workflows/.github/workflows/npm-trusted-publish.yml@453c5def1705d1abc0c78130488ad986c5c8c9a3",
+    "dinglebear-ai/workflows/.github/workflows/npm-trusted-publish.yml@2b3ffb0e3d961eb38b4a4299afdeeebbdda56b93",
     "expected-version: ${{ needs.release-meta.outputs.version }}",
     "working-directory: packages/apprise-rmcp",
     'install-command: "true"',
