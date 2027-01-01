@@ -7,11 +7,11 @@ updated: "2026-07-30"
 # Technology choices
 
 - Rust/Tokio: native `rapprise` for CLI, stdio, and HTTP.
-- rmcp: MCP schemas, prompts, lifecycle, and transports.
-- Axum/tower-http: HTTP routing, limits, CORS, and tracing.
-- reqwest/rustls: outbound Apprise API calls.
+- rmcp 3.17.1: MCP schemas, prompts, lifecycle, and transports.
+- Axum/tower-http 0.7: HTTP routing, limits, CORS, and tracing.
+- reqwest 0.13/rustls: outbound Apprise API calls.
 - serde/TOML/dotenvy: config and canonical data-directory env.
-- lab-auth: bearer and Google OAuth/JWT for HTTP MCP.
+- labby-auth 2.11.0: bearer and Google OAuth/JWT for HTTP MCP.
 - npm launcher: downloads and launches matching native assets.
 
 This application does not ingest syslog, index logs, or own notification

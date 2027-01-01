@@ -51,6 +51,7 @@ Environment overrides TOML. Secrets belong in process env or
 | `mcp.auth.public_url` | `APPRISE_MCP_PUBLIC_URL` | empty | no | OAuth | required |
 | `mcp.auth.google_client_id` | `APPRISE_MCP_GOOGLE_CLIENT_ID` | empty | yes | OAuth | required |
 | `mcp.auth.google_client_secret` | `APPRISE_MCP_GOOGLE_CLIENT_SECRET` | empty | yes | OAuth | required |
+| `mcp.auth.token_encryption_key` | `APPRISE_MCP_TOKEN_ENCRYPTION_KEY` | empty | yes | OAuth | required |
 | `mcp.auth.admin_email` | `APPRISE_MCP_AUTH_ADMIN_EMAIL` | empty | personal | OAuth | required |
 | `mcp.auth.allowed_client_redirect_uris` | `APPRISE_MCP_AUTH_ALLOWED_REDIRECT_URIS` | empty | no | OAuth | supported |
 | `mcp.auth.sqlite_path` | `APPRISE_MCP_AUTH_SQLITE_PATH` | data-dir `auth.db` | no | OAuth | supported |
@@ -92,7 +93,8 @@ substitute for the process bind/auth invariant.
 | Source | Rust-supported hosts | auditable local build |
 | npm/npx | Linux x86_64, Windows x86_64 | verifies SHA-256 and GitHub provenance, atomic install |
 | `scripts/install.sh` | Linux x86_64 | verifies SHA-256 and GitHub provenance |
-| Plugin | platform of bundled binary | build with `just build-plugin`; stdio only |
+| Legacy plugin | platform of bundled binary | build with `just build-plugin`; stdio only |
+| Native plugins | portable client setup | `plugins/apprise/claude` and `plugins/apprise/codex` use an installed PATH binary |
 | Container | image-supported Linux | pin immutable version/digest |
 
 Only x86_64 Linux and Windows release assets are mapped by the npm launcher.
@@ -118,3 +120,8 @@ sign in again; preserve the auth database and key files before an upgrade.
 OAuth also requires a new persistent `APPRISE_MCP_TOKEN_ENCRYPTION_KEY`
 (32 random bytes as 64 hex characters). Supply it through the normal secrets
 configuration before upgrading; retain it with the backed-up auth database.
+
+The direct Rust dependencies are updated to the latest compatible stable
+releases: RMCP 3.17.1, reqwest 0.13.6, dirs 7, TOML 1.2.3 and tower-http 0.7.1.
+Schemars is pinned at 1.2.1 to match the upstream labby-auth exact pin;
+1.2.3 cannot resolve in the same dependency graph.

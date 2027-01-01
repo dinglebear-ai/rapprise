@@ -588,7 +588,7 @@ exposing the server beyond loopback.
 
 ### Plugin
 
-The plugin is bundled stdio and ships no Claude Code hooks — nothing runs
+The legacy plugin is bundled stdio and ships no Claude Code hooks — nothing runs
 automatically on session start, so run setup yourself once:
 
 ```bash
@@ -596,6 +596,14 @@ just build-plugin
 claude plugin install ./plugins/apprise
 rapprise setup check
 ```
+
+Portable native plugins are available at `plugins/apprise/claude` and
+`plugins/apprise/codex`. They use Agent Plugins 1.0 manifests plus native
+client metadata and launch the installed binary `rapprise mcp` from PATH.
+Build locally using `cargo build --release` and add the binary to PATH, or install the release package on a supported platform. Configure secrets through
+the client environment. No automatic setup/installation hooks are shipped.
+The checkout contract checks manifests and skill parity and exercises the
+locally built stdio binary, without installing clients or downloading packages.
 
 ## Troubleshooting
 

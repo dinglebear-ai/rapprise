@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "apprise-rmcp",
+  "description": "Apprise notification, discovery, and reminder tools",
+  "author": {
+    "name": "dinglebear-ai"
+  },
+  "repository": "https://github.com/dinglebear-ai/rapprise",
+  "license": "AGPL-3.0-only",
+  "skills": "./skills",
+  "mcpServers": "./.mcp.json"
+}

@@ -24,7 +24,7 @@ destinations, schedule sends, or retry beyond upstream behavior.
 Two-member Cargo workspace (`resolver = "3"`): the root `apprise-mcp` package
 and `xtask`. Both inherit Rust 1.99.1, edition 2024, metadata, dependencies,
 and fleet lints from the workspace tables. `rmcp` is exactly pinned to
-`3.11.0`, matching `Cargo.lock`.
+`3.17.1`, matching `Cargo.lock`.
 
 `lab-auth` aliases the `labby-auth` package from `github.com/dinglebear-ai/labby.git` at a pinned rev.
 
@@ -76,7 +76,7 @@ Note the recipe is `build-plugin`, not `plugin-build`.
 ## Plugin contract
 
 `plugins/apprise` is the only plugin source and is a bundled stdio plugin.
-`.mcp.json` launches `${CLAUDE_PLUGIN_ROOT}/bin/rapprise mcp`. Build the bundled
+`.mcp.json` launches `${CLAUDE_PLUGIN_ROOT}/bin/rapprise mcp`. The portable Claude/Codex packages use the installed `rapprise mcp` binary on PATH; see the native manifests and shared skill. Build the bundled
 binary with `just build-plugin` before installing from a checkout.
 
 **The plugin ships no Claude Code hooks.** There is no `hooks/` directory and

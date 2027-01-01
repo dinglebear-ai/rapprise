@@ -68,6 +68,7 @@ jobs:
       - name: Install Rust and kache
         uses: ./.github/actions/setup-rust-kache
         with:
+          s3-endpoint: ${{ vars.KACHE_S3_ENDPOINT }}
           components: rustfmt,clippy
       - uses: taiki-e/install-action@6d9ce389421e24f7b73aff5e841bbe5a6b4c974c # nextest
         with:
@@ -119,6 +120,7 @@ jobs:
       - name: Install Rust and kache
         uses: ./.github/actions/setup-rust-kache
         with:
+          s3-endpoint: ${{ vars.KACHE_S3_ENDPOINT }}
           targets: ${{ matrix.target }}
       - name: Ensure Windows target is installed for the active toolchain
         if: matrix.target == 'x86_64-pc-windows-msvc'
@@ -238,7 +240,7 @@ jobs:
   npm:
     name: Publish @dinglebear/rapprise to npm
     needs: [release-meta, preflight, publish-release]
-    uses: dinglebear-ai/workflows/.github/workflows/npm-trusted-publish.yml@64d705af6e164aac58d507df6fb2f6bdc8a4d22d
+    uses: dinglebear-ai/workflows/.github/workflows/npm-trusted-publish.yml@453c5def1705d1abc0c78130488ad986c5c8c9a3
     with:
       checkout-ref: ${{ needs.release-meta.outputs.tag_ref }}
       expected-version: ${{ needs.release-meta.outputs.version }}
