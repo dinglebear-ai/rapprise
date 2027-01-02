@@ -83,7 +83,7 @@ if recipe.count("apt-get dist-upgrade -y --no-install-recommends") != 2:
 if "NODE_AUTH_TOKEN" in release or "NPM_TOKEN" in release:
     errors.append("release.yml: npm publication must use trusted publishing, not a long-lived token")
 for required in [
-    "dinglebear-ai/workflows/.github/workflows/npm-trusted-publish.yml@2b3ffb0e3d961eb38b4a4299afdeeebbdda56b93",
+    "dinglebear-ai/workflows/.github/workflows/npm-trusted-publish.yml@2e75bb9f46602121875570b4ca26818fca4b15cc",
     "expected-version: ${{ needs.release-meta.outputs.version }}",
     "working-directory: packages/apprise-rmcp",
     'install-command: "true"',

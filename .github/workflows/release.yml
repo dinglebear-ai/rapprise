@@ -272,7 +272,7 @@ jobs:
   npm:
     name: Publish @dinglebear/rapprise to npm
     needs: [release-meta, preflight, publish-release]
-    uses: dinglebear-ai/workflows/.github/workflows/npm-trusted-publish.yml@2b3ffb0e3d961eb38b4a4299afdeeebbdda56b93
+    uses: dinglebear-ai/workflows/.github/workflows/npm-trusted-publish.yml@2e75bb9f46602121875570b4ca26818fca4b15cc
     with:
       checkout-ref: ${{ github.sha }}
       expected-version: ${{ needs.release-meta.outputs.version }}
