@@ -343,6 +343,7 @@ pub(super) fn definitions() -> impl Iterator<Item = Value> {
             "name": op.name,
             "description": op.description,
             "inputSchema": operation_schema(op),
+            "outputSchema": super::output_schema::schema(op.name),
             "annotations": {"readOnlyHint": read_only, "destructiveHint": !read_only && !additive}
         })
     })

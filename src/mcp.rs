@@ -9,6 +9,7 @@ use crate::{
 };
 
 mod operations;
+mod output_schema;
 mod prompts;
 mod rmcp_server;
 mod routes;

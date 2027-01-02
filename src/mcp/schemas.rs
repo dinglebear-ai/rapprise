@@ -7,6 +7,7 @@ pub(super) fn tool_definitions() -> Vec<Value> {
         "name": "apprise",
         "description": "Legacy mixed-operation Apprise dispatcher. Prefer individual apprise_* tools for scoped inputs and operation-specific safety hints.",
         "annotations": {"readOnlyHint": false, "destructiveHint": true},
+        "outputSchema": super::output_schema::schema("apprise"),
         "inputSchema": {
             "type": "object",
             "properties": {
