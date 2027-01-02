@@ -2,7 +2,7 @@
   "name": "@dinglebear/rapprise",
   "version": "0.4.1",
   "license": "AGPL-3.0-only",
-  "description": "Apprise notifications over MCP and CLI with authenticated stdio and HTTP transports.",
+  "description": "Lets your AI app send notifications to Slack, Discord, email, phones and more through Apprise.",
   "homepage": "https://rapprise.dinglebear.ai",
   "repository": {
     "type": "git",

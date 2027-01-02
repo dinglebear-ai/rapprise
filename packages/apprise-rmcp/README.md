@@ -1,124 +1,68 @@
 ![Rapprise](https://raw.githubusercontent.com/dinglebear-ai/rapprise/main/assets/brand/banner.png)
 
-# apprise-rmcp
+# rapprise
 
-Apprise notifications over MCP and CLI with authenticated stdio and HTTP transports.
+Lets your AI app send notifications to Slack, Discord, email, phones and more through Apprise.
 
-It exposes 28 typed MCP tools, the legacy `apprise` router and the `rapprise` CLI. Agents can send
-tagged notifications through a preconfigured Apprise server, run one-off
-Apprise URL sends, and check upstream health through stdio MCP, Streamable HTTP
-MCP, or direct shell commands.
+[Apprise](https://github.com/caronc/apprise-api) is a small server you run yourself
+that knows how to reach all those services.
 
-**30-second path:** run `npx -y @dinglebear/rapprise health --json` -> start loopback
-HTTP with `APPRISE_MCP_HOST=127.0.0.1 npx -y @dinglebear/rapprise serve` -> call
-`tools/call` with `{"action":"health"}`.
+Ask your assistant to "tell me on Discord when the backup is done". It can also
+plan reminders and check that Apprise is up. You can send notifications by hand
+with the `rapprise` command too.
 
-**Status:** operational RMCP upstream-client server. Write-capable; notification
-sends are intentional side effects. HTTP MCP supports loopback dev mode, static
-bearer tokens, and Google OAuth through `lab-auth`.
+rapprise is an MCP server: a program that gives an AI app new tools. MCP is the
+standard that apps such as Claude and Codex use to talk to them.
 
-**Not for:** replacing Apprise API, storing notification destinations in this
-repo, scheduling reminders, building a generic webhook relay, multi-tenant
-isolation, or passing upstream Apprise bearer tokens through MCP tool arguments.
+You need an Apprise API server. rapprise does not replace it: Apprise keeps your
+destinations and does the sending.
 
 ## Contents
 
-- [Naming](#naming)
-- [Capabilities And Boundaries](#capabilities-and-boundaries)
-- [Install](#install)
-- [Quickstart](#quickstart)
-- [Client Configuration](#client-configuration)
-- [Runtime Surfaces](#runtime-surfaces)
-- [MCP Tool Reference](#mcp-tool-reference)
-- [CLI Reference](#cli-reference)
-- [Configuration](#configuration)
-- [Authentication](#authentication)
-- [Safety And Trust Model](#safety-and-trust-model)
-- [Architecture](#architecture)
-- [Distribution Contract](#distribution-contract)
-- [Development](#development)
-- [Verification](#verification)
-- [Deployment](#deployment)
-- [Troubleshooting](#troubleshooting)
-- [Related Servers](#related-servers)
-- [Documentation](#documentation)
+- [Install it](#install-it)
+- [Try it](#try-it)
+- [Connect it to your AI app](#connect-it-to-your-ai-app)
+- [What it can do](#what-it-can-do)
+- [Use the command line](#use-the-command-line)
+- [Settings](#settings)
+- [Who can use it](#who-can-use-it)
+- [Keep it safe](#keep-it-safe)
+- [Run it with Docker](#run-it-with-docker)
+- [When something goes wrong](#when-something-goes-wrong)
+- [How it works](#how-it-works)
+- [Work on the code](#work-on-the-code)
+- [Names](#names)
+- [Related servers](#related-servers)
+- [More docs](#more-docs)
 - [License](#license)
 
-## Naming
+## Install it
 
-| Surface | This repo |
-|---|---|
-| Repository | `apprise-rmcp` |
-| Rust crate | `apprise-mcp` |
-| Binary / CLI | `rapprise` |
-| npm package | `@dinglebear/rapprise` |
-| npm binary aliases | `apprise-rmcp`, `rapprise` |
-| MCP tools | 28 typed operations plus the legacy `apprise` router |
-| Config home | `~/.apprise` on hosts, `/data` in containers |
-| Env prefixes | `APPRISE_*`, `APPRISE_MCP_*`, `APPRISE_RMCP_*` for npm launcher controls |
+Pick one way. If you have Node.js, `npx` is the quickest: it downloads rapprise
+and runs it.
 
-The repo and npm package use the RMCP family name, while the shipped binary uses
-the short Rust CLI name `rapprise`.
-
-## Capabilities And Boundaries
-
-- Send notifications through tags configured in the upstream Apprise API server.
-- Send one-off notifications to Apprise URL schemas with `notify_url`.
-- Check upstream Apprise API health.
-- Expose the `send_alert` prompt for critical alert workflows.
-- Provide setup and doctor commands for local plugin/runtime checks.
-
-| This repo owns | Apprise owns | Explicitly out of scope |
+| Way | Command | Good for |
 |---|---|---|
-| MCP/CLI projection, request validation, auth policy, response shaping, setup checks, and transport wiring. | Notification delivery, configured destinations, tags, delivery backend credentials, upstream API semantics. | Destination storage, scheduling, retry policy beyond upstream behavior, multi-tenant sandboxing, arbitrary webhook relay behavior. |
+| npx | `npx -y @dinglebear/rapprise --help` | Trying it out, and AI apps on your own computer |
+| Install script | [See the steps below](#use-the-install-script) | A computer without Node.js |
+| Docker | `docker compose -f docker-compose.prod.yml up -d` | One server that several apps share. See [Run it with Docker](#run-it-with-docker) |
+| From source | `cargo build --release` | Working on the code |
+| Claude Code plugin | `just build-plugin && claude --plugin-dir ./plugins/apprise` | Trying the plugin from a copy of this repo. See [Use the plugin](#use-the-plugin) |
 
-## Install
+The ready-made downloads work on Linux (x64), Windows (x64) and Macs with Apple
+Silicon.
 
-| Path | Command | Best for | Notes |
-|---|---|---|---|
-| npm / npx | `npx -y @dinglebear/rapprise --help` | Linux/Windows x86_64 and Apple Silicon clients. | Verifies the release archive SHA-256 before atomic install. |
-| Release installer | [Verified installer procedure](#verified-release-installer) | Linux x86_64 and Apple Silicon without Node. | Verifies checksum and offline provenance before executing installer code. |
-| Docker / Compose | `docker compose up -d` | Shared HTTP MCP deployments. | Reads `.env` and exposes container port `40050`. Needs the external network first — see [Deployment](#docker--compose). |
-| Build from source | `cargo build --release` | Development and audits. | Produces `target/release/rapprise`. |
-| Plugin | `just build-plugin && claude plugin install ./plugins/apprise` | Claude Code from this checkout. | Bundled `rapprise` stdio plugin. Ships no hooks. |
+npx and the install script need [GitHub CLI 2.68+](https://cli.github.com), the
+`gh` command, on your `PATH`. They use it to check that the download really was
+built by this project, and stop if it wasn't.
 
-Releases publish SHA-256 files and offline GitHub build-provenance bundles. The
-installers verify both the checksum and provenance identity with GitHub CLI 2.68+.
-The npm launcher supports x86_64 Linux and Windows plus native Apple Silicon (macOS arm64) release assets.
+### Use the install script
 
-### npm / npx
-
-Run the stdio MCP server or CLI without a manual binary install:
+You download the script, check it, and only then run it. Set `version` to
+[the newest release](https://github.com/dinglebear-ai/rapprise/releases/latest).
 
 ```bash
-npx -y @dinglebear/rapprise --help
-npx -y @dinglebear/rapprise mcp
-npx -y @dinglebear/rapprise health --json
-```
-
-The npm package downloads `rapprise` during `postinstall`. Override download
-behavior only when testing packaging:
-
-| Variable | Purpose |
-|---|---|
-| `APPRISE_RMCP_SKIP_DOWNLOAD=1` | Skip postinstall binary download. |
-| `APPRISE_RMCP_VERSION` or `APPRISE_RMCP_BINARY_VERSION` | Select the GitHub Release tag. |
-| `APPRISE_RMCP_REPO` | Select the GitHub repo used for release downloads. |
-| `APPRISE_RMCP_RELEASE_BASE_URL` | Select a custom release base URL. |
-
-Verified binary installation is fail-closed and pins the repository, release
-workflow, and source tag. Install `gh` 2.68 or newer before using npm or the
-release installer.
-
-### Verified Release Installer
-
-Download the installer and its verification material without executing it,
-then verify both integrity and provenance before running it:
-
-Replace `version` with the release tag you want; `v0.2.0` is current.
-
-```bash
-version=v0.2.0
+version=v0.4.1
 base="https://github.com/dinglebear-ai/rapprise/releases/download/${version}/rapprise-installer.sh"
 curl -fsSLO "$base"
 curl -fsSLO "$base.sha256"
@@ -135,15 +79,14 @@ gh attestation verify rapprise-installer.sh \
 APPRISE_RMCP_VERSION="$version" bash rapprise-installer.sh
 ```
 
-The `--repo` and `--signer-workflow` values must match the identity recorded in
-the attestation at build time. Releases cut before the repository moved to the
-`dinglebear-ai` org are attested as `jmagar/rapprise`; use `dinglebear-ai/rapprise`
-for releases cut afterwards.
+It puts `rapprise` in `~/.local/bin`. Set `INSTALL_DIR` to use another folder.
 
-The npm launcher on Windows x86_64 requires GitHub CLI 2.68+ to be installed
-and `gh.exe` is available on `PATH`; provenance verification is not skipped.
+Very old releases were built when the repo was still called `jmagar/rapprise`. To
+check one of those, use that name after `--repo` and in `--signer-workflow`.
 
-### Build From Source
+### Build it from source
+
+You need Rust 1.99.1 or newer.
 
 ```bash
 git clone https://github.com/dinglebear-ai/rapprise
@@ -152,68 +95,69 @@ cargo build --release
 ./target/release/rapprise --help
 ```
 
-Minimum supported Rust version: 1.90. Rust edition 2021. The Cargo workspace has
-two members: the root `apprise-mcp` package and `xtask`.
+## Try it
 
-## Quickstart
+### 1. Start Apprise
 
-### 1. Start Or Point At Apprise API
-
-The default upstream is `http://localhost:8000`.
+Skip this if you already have an Apprise API server.
 
 ```bash
 docker run --rm -p 8000:8000 caronc/apprise:latest
 ```
 
-Use `APPRISE_URL` when the API server is elsewhere:
+rapprise looks for it at `http://localhost:8000`. If yours is somewhere else, say
+where:
 
 ```bash
-export APPRISE_URL=http://198.51.100.2:8766
+export APPRISE_URL=http://apprise.example.com:8000
 ```
 
-Set `APPRISE_TOKEN` only when your Apprise API server requires bearer auth:
+If your Apprise server asks for a token, set that too:
 
 ```bash
 export APPRISE_TOKEN=...
 ```
 
-### 2. Run A Safe CLI Call
+### 2. Check that it answers
 
 ```bash
 npx -y @dinglebear/rapprise health --json
 ```
 
-### 3. Start Loopback HTTP MCP
+### 3. Send yourself a notification
+
+First add a destination in Apprise's own web page and save it under a name, such
+as `ops`. Apprise calls this a configuration. Then:
 
 ```bash
-APPRISE_MCP_HOST=127.0.0.1 npx -y @dinglebear/rapprise serve
+npx -y @dinglebear/rapprise notify "Hello from rapprise" --tag ops
 ```
 
-In another shell:
+## Connect it to your AI app
+
+There are 2 ways to connect:
+
+- **On the same computer (stdio).** The app starts rapprise itself and talks to it
+  directly. This is the simplest way.
+- **Over the network (HTTP).** You start rapprise once, and one or more apps
+  connect to its address.
+
+### Claude Code, on the same computer
 
 ```bash
-curl -sf http://127.0.0.1:40050/health
+claude mcp add apprise \
+  -e APPRISE_URL=http://localhost:8000 \
+  -- npx -y @dinglebear/rapprise mcp
 ```
 
-### 4. Make A First MCP Call
-
-```bash
-curl -s -X POST http://127.0.0.1:40050/mcp \
-  -H "Content-Type: application/json" \
-  -H "Accept: application/json, text/event-stream" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"apprise","arguments":{"action":"health"}}}'
-```
-
-## Client Configuration
-
-### Claude Code Stdio
+Or put it in a project's `.mcp.json`:
 
 ```json
 {
   "mcpServers": {
     "apprise": {
       "command": "npx",
-      "args": ["-y", "apprise-rmcp", "mcp"],
+      "args": ["-y", "@dinglebear/rapprise", "mcp"],
       "env": {
         "APPRISE_URL": "http://localhost:8000"
       }
@@ -222,7 +166,23 @@ curl -s -X POST http://127.0.0.1:40050/mcp \
 }
 ```
 
-### Claude Code HTTP
+### Claude Code, over the network
+
+Start rapprise first. This version only answers apps on the same computer, and
+needs no password:
+
+```bash
+APPRISE_MCP_HOST=127.0.0.1 APPRISE_MCP_NO_AUTH=true npx -y @dinglebear/rapprise serve
+```
+
+Check that it runs:
+
+```bash
+curl -sf http://127.0.0.1:40050/health
+```
+
+Then add it to `.mcp.json`. The `Authorization` line is only needed when you set
+`APPRISE_MCP_TOKEN`, rapprise's own password:
 
 ```json
 {
@@ -238,18 +198,25 @@ curl -s -X POST http://127.0.0.1:40050/mcp \
 }
 ```
 
-### Codex / Labby Gateway
+To reach rapprise from other computers, first read
+[Who can use it](#who-can-use-it).
 
-Register Apprise through Labby as an HTTP upstream when sharing one long-running
-server, or run it directly as stdio for local-only use.
+### Codex
 
 ```toml
 [mcp_servers.apprise]
 command = "npx"
-args = ["-y", "apprise-rmcp", "mcp"]
+args = ["-y", "@dinglebear/rapprise", "mcp"]
+env = { APPRISE_URL = "http://localhost:8000" }
 ```
 
-### Generic MCP JSON
+### Labby
+
+[Labby](https://github.com/dinglebear-ai/labby) puts all your MCP servers behind
+one address. Start rapprise over HTTP and add its address to Labby as a server, or
+let Labby start it on the same computer.
+
+### Any other MCP app
 
 ```json
 {
@@ -261,87 +228,9 @@ args = ["-y", "apprise-rmcp", "mcp"]
 }
 ```
 
-Do not put `APPRISE_TOKEN`, OAuth secrets, SSH keys, passwords, or upstream
-bearer tokens in MCP tool arguments. Use env, config files, or the MCP client's
-secret storage.
+### Check the connection by hand
 
-## Runtime Surfaces
-
-| Surface | Status | Entry point | Purpose |
-|---|---:|---|---|
-| MCP stdio | Supported | `rapprise mcp`, `npx -y @dinglebear/rapprise mcp` | Local child-process MCP clients. |
-| MCP HTTP | Supported | `rapprise serve`, `POST /mcp` | Streamable HTTP MCP for local or shared server deployments. |
-| Liveness | Supported | `GET /health` | Always unauthenticated. |
-| Readiness / status | Supported | `GET /ready`, `GET /status` | Behind the same auth layer as `/mcp`. |
-| OAuth discovery | Conditional | `/mcp/.well-known/*` and `lab-auth` routes | Mounted only when `auth_mode = oauth`. |
-| CLI | Supported | `rapprise <command>` | Scriptable parity and debugging. |
-| Prompt | Supported | `send_alert` | Reusable critical-alert workflow. |
-| REST API | Not shipped | N/A | Apprise API already owns the REST API. |
-| Web UI | Not shipped | N/A | Apprise API already owns the web UI. |
-
-## MCP Tool Reference
-
-Prefer one typed operation per call. The names below share the prefix
-`apprise_` and take **no** `action` parameter. Discover input schemas via
-`tools/list` or `apprise://schema/mcp-tool`.
-
-| Scope | Tool suffixes |
-|---|---|
-| Local help | `help` |
-| Notify or admin | `status`, `health`, `config_health`, `details`, `notify`, `notify_url` |
-| Admin | `metrics`, `configs`, `config_auth`, `destinations`, `resolve`, `config_move`, `config_delete` |
-| Admin | `reminders`, `reminder_list`, `reminder_get`, `reminder_create`, `reminder_replace`, `reminder_update`, `reminder_delete`, `reminder_test`, `reminder_skip`, `reminder_preview`, `reminder_holidays`, `reminder_diagnostics`, `reminder_limits`, `reminder_set_limits` |
-
-For example, `apprise_notify` with
-`{"key":"ops","tag":"db","body":"Backup complete","type":"success"}`
-posts to `/notify/ops` with the **filter** `db`. Omit the key for server
-defaults. Use non-secret URLs only for `notify_url` and `resolve` (arrays).
-Send results report HTTP acceptance, not delivery. Config moves, deletes and
-test sends require `confirm: true`. A test send is a real notification.
-
-For reminders, pass `key`, an item `id` when needed, and changes in `fields`,
-e.g. `{"key":"ops","fields":{"body":"Check backup","when":{"cron":"0 0 9 * * Mon-Fri"}}}`.
-Use `reminder_update` for partial changes; `reminder_replace` requires
-`fields.when` and can clear omitted fields. Schedules execute upstream.
-Check `config_health` for availability. Metadata excludes destination URLs,
-message text and raw logs. Very large catalogs may need a higher
-`APPRISE_MAX_RESPONSE_BYTES` within the configured limits.
-
-Based on the [Apprise API contract](https://github.com/caronc/apprise-api/blob/d946c99b9f19b7bef3ed4bd35fa22a1f8baa5eda/swagger.yaml).
-Older servers may lack these endpoints. Browser sessions, QR provisioning,
-auth writes, raw config reads and uploads, attachment transfers, live log
-streams and per-reminder custom destination URLs are out of scope.
-
-### Legacy router
-
-The original `apprise` tool still takes a required `action`. Its historical
-`tag` argument selects a configuration ID, not a filter.
-
-### Read Actions
-
-| Action | Description | Required params | Optional params |
-|---|---|---|---|
-| `health` | Check Apprise API server health. | none | none |
-| `status` | Return authenticated deployment and runtime status. | none | none |
-| `help` | Return built-in markdown tool help. | none | none |
-
-### Write Actions
-
-| Action | Description | Required params | Optional params |
-|---|---|---|---|
-| `notify` | Select the config ID using the legacy `tag` field or omit it for defaults. | `body` | `tag`, `title`, `type` |
-| `notify_url` | Send a stateless one-off notification to one or more Apprise URL schemas. | `urls`, `body` | `title`, `type` |
-
-### Notification Types
-
-| Type | Meaning |
-|---|---|
-| `info` | Informational notification. |
-| `success` | Successful operation. |
-| `warning` | Non-critical warning. |
-| `failure` | Critical failure or error. |
-
-### MCP Call Examples
+This asks a running server to check Apprise, the same way an AI app would:
 
 ```bash
 curl -s -X POST http://127.0.0.1:40050/mcp \
@@ -349,6 +238,135 @@ curl -s -X POST http://127.0.0.1:40050/mcp \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"apprise","arguments":{"action":"health"}}}'
 ```
+
+### Use the plugin
+
+The plugin adds rapprise and a short guide for your agent in one step. There are 3:
+
+- `plugins/apprise/claude`, for Claude Code. It starts the `rapprise` command, so
+  install rapprise first and make sure it is on your `PATH`.
+- `plugins/apprise/codex`, the same for Codex.
+- `plugins/apprise`, the older one. It brings its own copy of rapprise, which you
+  build first with `just build-plugin`.
+
+To load one in Claude Code from a copy of this repo:
+
+```bash
+claude --plugin-dir plugins/apprise/claude
+```
+
+The plugins never change your computer by themselves. Put your Apprise address and
+token in `~/.apprise/.env`, and never in the plugin's own files. Two commands help:
+
+```bash
+rapprise setup check     # look only: folder, settings file, password and port 40050
+rapprise setup repair    # create ~/.apprise and write the current settings to its .env
+```
+
+`setup repair` replaces `~/.apprise/.env` with the main settings it finds. Extra
+lines you added to that file, such as allowed hosts or limits, are lost, so keep a
+copy. Both commands ask for `APPRISE_MCP_TOKEN`. An app that starts rapprise itself
+doesn't need it, so there you can set `APPRISE_MCP_NO_AUTH=true` for the check.
+
+## What it can do
+
+rapprise has 28 tools. Each is named `apprise_` and then the word in the tables
+below, such as `apprise_notify`.
+
+### Send notifications
+
+| Tool | What it does |
+|---|---|
+| `notify` | Sends a notification to the destinations you saved in Apprise |
+| `notify_url` | Sends one notification to addresses you pass along, without saving them |
+
+For example, `apprise_notify` with
+`{"key":"ops","tag":"db","body":"Backup complete","type":"success"}` uses the
+configuration saved as `ops`, and only the destinations in it that are tagged `db`.
+Leave out `key` to use the Apprise server's own defaults.
+
+`type` is one of these:
+
+| Type | Use it for |
+|---|---|
+| `info` | News. This is what you get when you leave it out |
+| `success` | Something worked |
+| `warning` | Something needs a look, but it can wait |
+| `failure` | Something is broken |
+
+A good result means that Apprise accepted the message. It doesn't prove that the
+message arrived.
+
+### Look at Apprise
+
+| Tool | What it does |
+|---|---|
+| `health` | Checks that Apprise is up |
+| `config_health` | Checks it for one saved configuration |
+| `details` | Lists the services Apprise can send to |
+| `status` | Shows how long rapprise has been running, and its call counts |
+| `help` | Shows a short guide |
+| `metrics` | Shows Apprise's own numbers |
+| `configs` | Lists the saved configurations |
+| `config_auth` | Shows who may use a configuration |
+| `destinations` | Lists the services and tags in a configuration, without their addresses |
+| `resolve` | Checks whether addresses are well formed, without sending anything |
+
+### Change saved configurations
+
+| Tool | What it does |
+|---|---|
+| `config_move` | Renames a configuration |
+| `config_delete` | Deletes a configuration, with its access rules and reminders |
+
+### Plan reminders
+
+| Tool | What it does |
+|---|---|
+| `reminders` | Lists all reminders |
+| `reminder_list`, `reminder_get` | Lists the reminders of one configuration, or shows one |
+| `reminder_create` | Plans a notification |
+| `reminder_update` | Changes only the fields you pass |
+| `reminder_replace` | Replaces the whole reminder. It needs `fields.when`, and fields you leave out may be cleared |
+| `reminder_delete` | Deletes a reminder |
+| `reminder_skip` | Skips one planned time |
+| `reminder_test` | Sends the notification now, for real |
+| `reminder_preview` | Shows when a schedule would run, without saving it |
+| `reminder_holidays` | Lists countries, or the public holidays of one |
+| `reminder_diagnostics` | Shows the next planned times of a reminder, and version details |
+| `reminder_limits`, `reminder_set_limits` | Shows or changes how many reminders are allowed |
+
+For example, a reminder on weekdays at 9:
+`{"key":"ops","fields":{"body":"Check backup","when":{"cron":"0 0 9 * * Mon-Fri"}}}`.
+Apprise keeps the schedule and sends the message, so it works when rapprise is off.
+
+### Good to know
+
+- `config_move`, `config_delete`, `reminder_delete` and `reminder_test` only run
+  with `confirm: true`.
+- Answers never include destination addresses, message texts or raw logs.
+- If a list is too long to return, raise `APPRISE_MAX_RESPONSE_BYTES`.
+- The tools follow [this version of the Apprise API](https://github.com/caronc/apprise-api/blob/d946c99b9f19b7bef3ed4bd35fa22a1f8baa5eda/swagger.yaml).
+  An older Apprise server may not have all of it. `config_health` tells you whether
+  a configuration can be used.
+- Left out on purpose: Apprise's browser sign-in, QR codes, changing access rules,
+  reading or uploading raw configurations, attachments, live logs, and a separate
+  destination for a single reminder.
+- The exact inputs of each tool are in the resource `apprise://schema/mcp-tool`.
+- The prompt `send_alert` walks an agent through sending an urgent message.
+
+### The older `apprise` tool
+
+There is one more tool, `apprise`, that takes an `action`. Use it only if you
+already depend on it.
+
+| Action | What it does | Needs | Can also take |
+|---|---|---|---|
+| `notify` | Sends a notification | `body` | `tag`, `title`, `type` |
+| `notify_url` | Sends one notification to addresses you pass along | `urls`, `body` | `title`, `type` |
+| `health` | Checks that Apprise is up | | |
+| `status` | Shows how rapprise is doing | | |
+| `help` | Shows a short guide | | |
 
 ```json
 {
@@ -363,109 +381,197 @@ curl -s -X POST http://127.0.0.1:40050/mcp \
 }
 ```
 
-Curated action summaries live here. `docs/INVENTORY.md` is the current
-source of truth for complete parameters until a generated `docs/MCP_SCHEMA.md`
-is added.
+Careful with `tag`: in this older tool, and on the command line, it is the name of
+the saved configuration. In `apprise_notify` that is `key`, and `tag` picks
+destinations inside it.
 
-## CLI Reference
-
-The CLI calls the same service methods as the MCP tool.
+## Use the command line
 
 ```bash
 rapprise health [--json]
 rapprise notify <body> [--tag TAG] [--title T] [--type info|success|warning|failure] [--json]
 rapprise notify-url <urls> <body> [--title T] [--type info|success|warning|failure] [--json]
 
-rapprise serve                          # Streamable HTTP MCP on :40050
-rapprise serve mcp                      # same as `serve`
-rapprise mcp                            # stdio MCP
-rapprise doctor [--json]                # pre-flight environment validation
-rapprise setup check                    # read-only audit of appdata/env
-rapprise setup repair                   # idempotent: create missing setup files
-rapprise setup install                  # copy this binary into ~/.local/bin
+rapprise serve                          # start the server on port 40050
+rapprise serve mcp                      # the same as `serve`
+rapprise mcp                            # for an app that starts rapprise itself (stdio)
+rapprise doctor [--json]                # check your settings and the connection
+rapprise setup check                    # look only: is everything in place?
+rapprise setup repair                   # create the folder and write the settings file
+rapprise setup install                  # copy rapprise into ~/.local/bin
 rapprise setup plugin-hook [--no-repair]
 
 rapprise help                           # or --help / -h
 rapprise --version                      # or -V
 ```
 
-`--json` emits raw JSON instead of pretty-printed fields. `--help` prints the
-full environment-variable reference.
+Add `--json` to get the raw answer. `setup plugin-hook` copies rapprise into
+`~/.local/bin`, runs the check, and repairs if that is needed.
 
-## Configuration
+Reminders and saved configurations have no commands. Use the tools for those.
 
-Configuration loads from `config.toml` when present, then environment variables
-override those values. On startup it loads
-`${APPRISE_HOME:-~/.apprise}/.env` on hosts or `/data/.env` in containers.
-See [the complete inventory](docs/INVENTORY.md).
+## Settings
 
-### Upstream Variables
+rapprise reads its settings from environment variables. To keep them in a file,
+put them in `~/.apprise/.env`, or `/data/.env` in a container, one `NAME=value` per
+line. A variable that is already set wins over that file.
 
-| Variable | Required | Description |
-|---|---:|---|
-| `APPRISE_URL` | no | Apprise API server base URL. Defaults to `http://localhost:8000`. |
-| `APPRISE_TOKEN` | only for protected upstreams | Outbound bearer token for the upstream Apprise API. Distinct from the inbound `APPRISE_MCP_TOKEN`. |
-| `APPRISE_MAX_CONCURRENT_REQUESTS` | no | Upstream request concurrency. Default `32`, bounded `1..=1024`. |
-| `APPRISE_MAX_RESPONSE_BYTES` | no | Upstream response cap. Default `65536`, bounded `1..=4194304`. |
-| `APPRISE_HOME` | no | Data directory. Defaults to `~/.apprise` on hosts, `/data` in containers. |
+Settings can also go in a `config.toml` in the folder you start rapprise from.
+Environment variables and the `.env` file win over it. [The full list](docs/INVENTORY.md)
+has the names to use there.
 
-### Runtime Variables
+### Apprise
 
-| Variable | Default | Description |
+| Setting | Default | What it is |
 |---|---|---|
-| `APPRISE_MCP_HOST` | `0.0.0.0` | HTTP MCP bind host. |
-| `APPRISE_MCP_PORT` | `40050` | HTTP MCP bind port. |
-| `APPRISE_MCP_TOKEN` | empty | Static bearer token for HTTP MCP when not in loopback dev mode. |
-| `APPRISE_MCP_NO_AUTH` | `false` | Disable HTTP MCP auth. Use only on loopback or behind a trusted gateway. |
-| `APPRISE_MCP_AUTH_MODE` | `bearer` | Set to `oauth` for Google OAuth through `lab-auth`. |
-| `APPRISE_MCP_PUBLIC_URL` | empty | Public URL for OAuth metadata and protected-resource discovery. |
-| `APPRISE_MCP_GOOGLE_CLIENT_ID` | empty | Google OAuth client ID. |
-| `APPRISE_MCP_GOOGLE_CLIENT_SECRET` | empty | Google OAuth client secret. |
-| `APPRISE_MCP_TOKEN_ENCRYPTION_KEY` | required for OAuth | Persistent random 32-byte key encoded as 64 hex digits. Store securely, never rotate casually. |
-| `APPRISE_MCP_AUTH_ADMIN_EMAIL` | empty | Initial/admin OAuth email. |
-| `APPRISE_MCP_ALLOWED_HOSTS` | empty | Additional accepted HTTP Host values. |
-| `APPRISE_MCP_ALLOWED_ORIGINS` | empty | Additional CORS origins for HTTP MCP. |
-| `APPRISE_MCP_AUTH_ALLOWED_REDIRECT_URIS` | empty | OAuth client redirect URIs. |
-| `APPRISE_MCP_AUTH_ALLOWED_EMAILS` | empty | OAuth email allowlist. |
-| `APPRISE_MCP_AUTH_SQLITE_PATH` | data-dir `auth.db` | OAuth state store path. |
-| `APPRISE_MCP_AUTH_KEY_PATH` | data-dir `auth-jwt.pem` | JWT signing key path. |
-| `APPRISE_MCP_DISABLE_STATIC_TOKEN_WITH_OAUTH` | `true` | Forbid the static bearer token from bypassing OAuth. |
-| `RUST_LOG` | `info` | Rust log filter. Stdio logs must stay off stdout. |
+| `APPRISE_URL` | `http://localhost:8000` | The address of your Apprise API server |
+| `APPRISE_TOKEN` | empty | The token your Apprise server asks for, if any. Not the same as `APPRISE_MCP_TOKEN` |
+| `APPRISE_MAX_CONCURRENT_REQUESTS` | `32` | How many calls to Apprise may run at once, from 1 to 1024 |
+| `APPRISE_MAX_RESPONSE_BYTES` | `65536` | The longest answer to accept from Apprise, up to 4194304 bytes |
+| `APPRISE_HOME` | `~/.apprise` or `/data` | The folder for settings, logs and sign-ins |
 
-Token TTL and rate-limit variables (`APPRISE_MCP_AUTH_*_TTL_SECS`,
-`APPRISE_MCP_AUTH_*_REQUESTS_PER_MINUTE`, `APPRISE_MCP_AUTH_MAX_PENDING_OAUTH_STATES`)
-are listed in full in [`docs/INVENTORY.md`](docs/INVENTORY.md).
+### The server
 
-## Authentication
+These matter when you run `rapprise serve`.
 
-| Policy | When | Effect |
+| Setting | Default | What it is |
 |---|---|---|
-| Stdio | `rapprise mcp` | Local process trust; HTTP auth does not apply. |
-| Loopback dev | loopback plus no-auth | Permits unauthenticated local HTTP. |
-| Non-loopback no-auth | non-loopback plus no-auth | Invalid; startup must reject it. |
-| Static bearer | bearer plus `APPRISE_MCP_TOKEN` | Require exact bearer token. |
-| OAuth | issuer/client/admin settings | Require OAuth/JWT. |
-| OAuth static control | disable-static true | Static token must not bypass OAuth. |
+| `APPRISE_MCP_HOST` | `0.0.0.0` | Where it listens. `0.0.0.0` is every network, `127.0.0.1` is only this computer |
+| `APPRISE_MCP_PORT` | `40050` | The port it listens on |
+| `APPRISE_MCP_TOKEN` | empty | The password apps must send to use rapprise |
+| `APPRISE_MCP_NO_AUTH` | `false` | `true` turns the password check off. Only works when rapprise listens on this computer alone |
+| `APPRISE_MCP_ALLOWED_HOSTS` | empty | Extra host names that apps may use to reach rapprise, separated by commas |
+| `APPRISE_MCP_ALLOWED_ORIGINS` | empty | Extra websites that may call rapprise from a browser, separated by commas |
+| `RUST_LOG` | `info` for the server, `warn` otherwise | How much rapprise writes to its log |
 
-MCP scopes are `apprise:notify` and `apprise:admin`. OAuth tokens are checked
-before MCP calls are dispatched.
+### Sign-in with Google
 
-## Safety And Trust Model
+These matter when you set `APPRISE_MCP_AUTH_MODE=oauth`.
 
-- MCP callers never provide `APPRISE_TOKEN`, OAuth secrets, static bearer tokens,
-  passwords, SSH keys, or API keys as tool arguments.
-- Upstream Apprise credentials are loaded from env/config only.
-- `notify` is the preferred path because destinations are configured upstream
-  under tags.
-- `notify_url` intentionally accepts Apprise URL schemas in MCP arguments for
-  one-off sends. Treat those URLs as sensitive payloads and avoid using them
-  when a tagged upstream destination is available.
-- Apprise API is the durable source of destination configuration; this server is
-  a thin projection over that API.
-- HTTP mode should not be exposed beyond loopback without bearer or OAuth auth
-  plus TLS from an upstream reverse proxy.
+| Setting | Default | What it is |
+|---|---|---|
+| `APPRISE_MCP_AUTH_MODE` | `bearer` | `oauth` turns on sign-in with Google |
+| `APPRISE_MCP_PUBLIC_URL` | empty | The address people use to reach rapprise |
+| `APPRISE_MCP_GOOGLE_CLIENT_ID` | empty | The client ID from Google |
+| `APPRISE_MCP_GOOGLE_CLIENT_SECRET` | empty | The client secret from Google |
+| `APPRISE_MCP_TOKEN_ENCRYPTION_KEY` | empty | Required. 64 hex digits: create them with `openssl rand -hex 32`, store them with your secrets and don't change them |
+| `APPRISE_MCP_AUTH_ADMIN_EMAIL` | empty | The first Google account that may sign in |
+| `APPRISE_MCP_AUTH_ALLOWED_EMAILS` | empty | More Google accounts that may sign in |
+| `APPRISE_MCP_AUTH_ALLOWED_REDIRECT_URIS` | empty | Addresses an app may send people back to after signing in |
+| `APPRISE_MCP_AUTH_SQLITE_PATH` | `auth.db` in the data folder | Where sign-ins are stored |
+| `APPRISE_MCP_AUTH_KEY_PATH` | `auth-jwt.pem` in the data folder | The key that signs them |
+| `APPRISE_MCP_DISABLE_STATIC_TOKEN_WITH_OAUTH` | `true` | With `true`, `APPRISE_MCP_TOKEN` doesn't work next to sign-in with Google |
 
-## Architecture
+How long a sign-in lasts and how many attempts are allowed can be changed too. Those
+settings are in [the full list](docs/INVENTORY.md).
+
+### npm package
+
+You only need these to test the package itself.
+
+| Setting | What it does |
+|---|---|
+| `APPRISE_RMCP_SKIP_DOWNLOAD=1` | Skips the download during install |
+| `APPRISE_RMCP_VERSION` or `APPRISE_RMCP_BINARY_VERSION` | Picks the release to download |
+| `APPRISE_RMCP_REPO` | Downloads from another GitHub repo |
+| `APPRISE_RMCP_RELEASE_BASE_URL` | Downloads from another address |
+
+## Who can use it
+
+Anyone who can reach rapprise can send messages through your Apprise server, so
+decide who that is:
+
+| How you run it | Who gets in |
+|---|---|
+| `rapprise mcp` | The app that started it. It runs as you |
+| `APPRISE_MCP_TOKEN` is set | Apps that send the header `Authorization: Bearer <token>` |
+| `APPRISE_MCP_AUTH_MODE=oauth` | People who sign in with an allowed Google account |
+| `APPRISE_MCP_NO_AUTH=true` and `APPRISE_MCP_HOST=127.0.0.1` | Any program on this computer, without a password |
+
+rapprise won't start without a password or sign-in, not even on your own computer,
+unless you set `APPRISE_MCP_NO_AUTH=true`. It refuses that setting when other
+computers could reach it.
+
+With a sign-in there are 2 permissions. `apprise:notify` is enough to send messages
+and for `help`, `status`, `health`, `config_health` and `details`. Everything else
+needs `apprise:admin`. `APPRISE_MCP_TOKEN` gives both.
+
+## Keep it safe
+
+- Keep tokens and passwords in environment variables, the `.env` file or your AI
+  app's secret storage. Never pass them as input to a tool.
+- Prefer `notify` to `notify_url`. The address of a destination often contains a
+  password, and with `notify` it stays in Apprise. With `notify_url` it passes
+  through your AI app, so only use addresses that hold no secret.
+- Before you open rapprise to other computers, put a reverse proxy with TLS (an
+  `https://` address) in front of it. Let the proxy pass `/mcp` and `/health`, and
+  keep the headers that MCP uses. Sign-in with Google also needs the sign-in pages
+  and `/mcp/.well-known/*`. Keep `/ready` and `/status` to yourself.
+
+rapprise doesn't store destinations, try again after a failure, pass on webhooks
+from other services, or keep several people's data apart.
+
+## Run it with Docker
+
+You need the files of this repo, Docker and a running Apprise server.
+
+1. Copy `.env.example` to `.env`. Set `APPRISE_URL` and a long random
+   `APPRISE_MCP_TOKEN`: `openssl rand -hex 32` makes one. Inside a container,
+   `localhost` is the container itself, so use an address that other computers
+   could use too.
+2. Get the image and note the line that starts with `Digest:`.
+
+   ```bash
+   docker pull ghcr.io/dinglebear-ai/rapprise:latest
+   ```
+
+3. Put that digest in `.env`, so that you always run exactly this version:
+   `APPRISE_MCP_IMAGE=ghcr.io/dinglebear-ai/rapprise@sha256:...`
+4. Create the Docker network once, and the folder for its data. The container runs
+   as user and group 1000, so they must be able to write to it.
+
+   ```bash
+   docker network create apprise-mcp
+   mkdir -p ~/.apprise
+   ```
+
+5. Start it:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d
+   curl -sf http://127.0.0.1:40050/health
+   ```
+
+Only this computer can reach the container at first. To change that, set
+`APPRISE_MCP_BIND_ADDRESS` in `.env` to an address of this computer, or to `0.0.0.0`
+for every network. `APPRISE_MCP_HOST_PORT` changes the port, and `APPRISE_DATA_DIR`
+the data folder.
+
+`/health` says that rapprise runs. It doesn't check Apprise. Use `rapprise health`
+or the `health` tool for that.
+
+`docker compose up -d` builds the image from your copy of the code instead.
+
+To update later, `just rollout <image>` starts a new version and goes back to the old
+one if it doesn't come up well. `just rollback` goes back by hand.
+
+## When something goes wrong
+
+Start with `rapprise doctor`. It checks your settings and the connection.
+
+| What you see | Why | What to do |
+|---|---|---|
+| `APPRISE_MCP_TOKEN is required` | rapprise won't start without a password | Set `APPRISE_MCP_TOKEN`. For this computer only, set `APPRISE_MCP_HOST=127.0.0.1` and `APPRISE_MCP_NO_AUTH=true` |
+| `APPRISE_MCP_NO_AUTH is only allowed when...` | It would be open to the network without a password | Set `APPRISE_MCP_HOST=127.0.0.1`, or use a password |
+| `401` from `/mcp` | The password or sign-in is missing or wrong | Compare `APPRISE_MCP_TOKEN` with the header your app sends |
+| `rapprise health` fails | Apprise can't be reached | Check `APPRISE_URL` and that the Apprise server runs |
+| `notify` worked, but nothing arrives | Apprise has no destination under that name | Check the saved configuration in Apprise, or leave out `--tag` to use its defaults |
+| `notify_url` fails | The address is wrong, or the service refused it | Try the address in Apprise itself |
+| Your app reports broken JSON | Something wrote log lines into the connection | Start rapprise directly with `rapprise mcp`, not through a script that prints text |
+| npx stops with `provenance verification failed` | `gh` is missing or too old, or the download isn't genuine | Install GitHub CLI 2.68 or newer and try again |
+| npx says that the program is missing | The download failed or was skipped | Install again, check `APPRISE_RMCP_VERSION`, or [build it from source](#build-it-from-source) |
+
+## How it works
 
 ```text
 MCP client / CLI
@@ -489,35 +595,28 @@ Apprise API server
 Notification backends
 ```
 
-| Path | Role |
+| Path | What is in it |
 |---|---|
-| `src/app.rs` | Business service layer, response shaping, counters, and notification calls. |
-| `src/apprise.rs` | Apprise API REST client. |
-| `src/mcp/` | RMCP tool, prompt, schema, routes, and auth checks. |
-| `src/cli.rs` | CLI parser, doctor/setup helpers, and output formatting. |
-| `src/config.rs` | Env/config loading and defaults. |
-| `packages/apprise-rmcp/` | npm launcher and release-binary downloader. |
+| `src/app.rs` | The actual work, and the call counts |
+| `src/apprise.rs` | The calls to Apprise |
+| `src/mcp/` | The MCP tools, prompt, addresses and permission checks |
+| `src/cli.rs` | The commands, `doctor` and `setup` |
+| `src/config.rs` | Settings and their defaults |
+| `packages/apprise-rmcp/` | The npm package, which downloads the right program |
 
-Notification commands and MCP converge on `AppriseService`. The CLI also owns
-setup, doctor, self-install, filesystem, and output orchestration today; it is
-not a pure argument shim.
+The server answers at these addresses:
 
-## Distribution Contract
+| Address | What it is for |
+|---|---|
+| `/mcp` | AI apps connect here |
+| `/health` | Says that rapprise runs. Never needs a password |
+| `/ready`, `/status` | More about its state. They need the same password as `/mcp` |
+| `/mcp/.well-known/*` and the sign-in pages | Only there with sign-in with Google |
 
-| Artifact | File(s) | Must align with |
-|---|---|---|
-| Rust crate/binary | `Cargo.toml`, `Cargo.lock` | Git tag, release assets, CLI docs, install scripts. |
-| npm launcher | `packages/apprise-rmcp/package.json`, `bin/rapprise.js`, `lib/platform.js`, `scripts/install.js` | GitHub Release tag and assets named `rapprise-x86_64.tar.gz` and `rapprise-windows-x86_64.tar.gz`. |
-| GitHub Releases | `.github/workflows/*`, `scripts/install.sh`, `install.sh` | Package version, binary name, checksums, supported platforms. |
-| Docker / Compose | `config/Dockerfile`, `docker-compose.yml`, `docker-compose.prod.yml` | Exposed port `40050`, healthcheck `/health`, env file contract. |
-| MCP registry | `server.json` | Identity `ai.dinglebear/rapprise`, stdio package, version. |
-| Plugin | `plugins/apprise` | Bundled `rapprise` stdio only. No hooks, no `version`, no `userConfig` in manifests. |
-| Docs | `README.md`, `docs/INVENTORY.md`, `docs/QUICKSTART.md` | Current binary name, default port, action list, and env names. |
+Apprise keeps the destinations, tags and schedules. It also has its own web page and
+web API, so rapprise adds neither.
 
-Release invariant: npm, crate, registry/server metadata, manifest, GitHub tag,
-and native assets move together. Release Please owns these updates.
-
-## Development
+## Work on the code
 
 ```bash
 cargo fmt -- --check
@@ -527,129 +626,75 @@ cargo build --release
 npm --prefix packages/apprise-rmcp run check
 npm --prefix packages/apprise-rmcp test
 
-# Contract checks
-bash tests/docs-contract.sh              # docs, versions, and plugin invariants
+bash tests/docs-contract.sh              # docs, versions and plugin rules
 bash scripts/validate-plugin-layout.sh   # or: just validate-plugin
 ```
 
-`just` wraps the common loops: `just check`, `just lint`, `just fmt`,
-`just test`, `just release`, `just build-plugin`, `just docker-up`,
-`just health`. The plugin recipe is `build-plugin` — there is no `plugin-build`.
+`just` has short names for most of these: `just check`, `just lint`, `just fmt`,
+`just test`, `just release`, `just build-plugin`, `just docker-up` and `just health`.
 
-`Cargo.toml` declares `rmcp = "1.6.0"`, but the caret range resolves forward and
-`Cargo.lock` pins **rmcp 1.7.0**. Trust the lock.
+The repo holds 2 Rust packages: `apprise-mcp`, which is the program, and `xtask`,
+which holds helper commands.
 
-## Verification
+### Files that change together
 
-```bash
-# Binary and CLI
-cargo build --release
-./target/release/rapprise --version
-./target/release/rapprise health --json
-
-# HTTP health
-APPRISE_MCP_HOST=127.0.0.1 ./target/release/rapprise serve
-curl -sf http://127.0.0.1:40050/health
-
-# MCP tool call
-curl -s -X POST http://127.0.0.1:40050/mcp \
-  -H "Content-Type: application/json" \
-  -H "Accept: application/json, text/event-stream" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"apprise","arguments":{"action":"health"}}}'
-```
-
-For live notification tests, configure at least one destination in the Apprise
-API server and call `notify` with its tag.
-
-## Deployment
-
-### Docker / Compose
-
-`docker-compose.prod.yml` declares the `apprise-mcp` network as `external: true`,
-so create it once before the first bring-up:
-
-```bash
-cp .env.example .env
-$EDITOR .env
-docker network create apprise-mcp
-docker compose up -d
-curl -sf http://127.0.0.1:40050/health
-```
-
-`docker-compose.yml` builds `apprise-mcp:dev` from `config/Dockerfile` and
-extends the production service. `docker-compose.prod.yml` alone runs the
-published image with `pull_policy: never`, so pull or load it first. The
-container runs read-only as UID 1000 and stores app data under `/data`, normally
-mounted from `${APPRISE_DATA_DIR:-${HOME}/.apprise}`. Override the published
-host port with `APPRISE_MCP_HOST_PORT`.
-
-### Reverse Proxy
-
-Expose only `/mcp` and `/health` — plus the `lab-auth` and `/mcp/.well-known/*`
-routes when running OAuth. Keep `/ready` and `/status` internal. Preserve
-Streamable HTTP headers, require TLS, and configure bearer or OAuth auth before
-exposing the server beyond loopback.
-
-### Plugin
-
-The legacy plugin is bundled stdio and ships no Claude Code hooks — nothing runs
-automatically on session start, so run setup yourself once:
-
-```bash
-just build-plugin
-claude plugin install ./plugins/apprise
-rapprise setup check
-```
-
-Portable native plugins are available at `plugins/apprise/claude` and
-`plugins/apprise/codex`. They use Agent Plugins 1.0 manifests plus native
-client metadata and launch the installed binary `rapprise mcp` from PATH.
-Build locally using `cargo build --release` and add the binary to PATH, or install the release package on a supported platform. Configure secrets through
-the client environment. No automatic setup/installation hooks are shipped.
-The checkout contract checks manifests and skill parity and exercises the
-locally built stdio binary, without installing clients or downloading packages.
-
-## Troubleshooting
-
-| Symptom | Likely cause | Fix |
+| What | Files | Must match |
 |---|---|---|
-| `401` from `/mcp` | Missing or wrong bearer/OAuth token. | Check `APPRISE_MCP_TOKEN` and client headers, or use loopback dev mode locally. |
-| CLI health fails | Apprise API is not reachable. | Check `APPRISE_URL` and the upstream Apprise API server. |
-| `notify` sends nowhere | No upstream destinations match the tag. | Check configured tags in Apprise API or omit `tag` to send to all configured services. |
-| `notify_url` fails | Invalid Apprise URL schema or blocked destination backend. | Test the URL with Apprise API directly and prefer configured tags for repeated use. |
-| stdio MCP JSON parse errors | Logs went to stdout. | Keep protocol logs off stdout and lower `RUST_LOG` if needed. |
-| npm launcher cannot find binary | Release asset download failed or was skipped. | Reinstall, check `APPRISE_RMCP_VERSION`, or build `rapprise` from source. |
+| The program | `Cargo.toml`, `Cargo.lock` | The Git tag, the release files and the install scripts |
+| npm package | `packages/apprise-rmcp/package.json`, `bin/rapprise.js`, `lib/platform.js`, `scripts/install.js` | The release tag and its files `rapprise-x86_64.tar.gz`, `rapprise-windows-x86_64.tar.gz` and `rapprise-macos-arm64.tar.gz` |
+| GitHub release | `.github/workflows/*`, `scripts/install.sh`, `install.sh` | The version, program name, checksums and supported systems |
+| Docker | `config/Dockerfile`, `docker-compose.yml`, `docker-compose.prod.yml` | Port `40050`, the check at `/health` and the settings file |
+| MCP registry | `server.json` | The name `ai.dinglebear/rapprise`, the package and the version |
+| Plugins | `plugins/apprise` | No hooks, and no `version` or `userConfig` in the older plugin's manifest |
+| Docs | `README.md`, `docs/INVENTORY.md`, `docs/QUICKSTART.md` | The program name, port, actions and settings |
 
-## Related Servers
+All versions change together. Release Please does that, so don't edit them by hand.
+This README is copied into the npm package: run
+`node packages/apprise-rmcp/scripts/sync-readme.js` after you change it.
 
-- [soma](https://github.com/dinglebear-ai/soma) - RMCP runtime and scaffold for provider-backed MCP servers.
-- [unifi-rmcp](https://github.com/dinglebear-ai/runifi) - UniFi controller REST API bridge.
-- [tailscale-rmcp](https://github.com/dinglebear-ai/rtailscale) - Tailscale API bridge for devices, users, and tailnet operations.
-- [unraid](https://github.com/dinglebear-ai/unraid) - Unraid monorepo; `unraid-rs/` is the GraphQL MCP bridge (binary `runraid`).
-- [gotify-rmcp](https://github.com/dinglebear-ai/rgotify) - Gotify push notification bridge for sends, messages, apps, and clients.
-- [arcane-rmcp](https://github.com/dinglebear-ai/rarcane) - Arcane Docker management bridge for containers and related resources.
-- [yarr](https://github.com/dinglebear-ai/yarr) - Media-stack bridge for Sonarr, Radarr, Prowlarr, Plex, and related services.
-- [ytdl-rmcp](https://github.com/dinglebear-ai/rytdl) - Media download and metadata workflow server.
-- [synapse-rmcp](https://github.com/dinglebear-ai/synapse) - Local Synapse workflow server for scout and flux actions.
-- [cortex](https://github.com/dinglebear-ai/cortex) - Syslog and homelab log aggregation MCP server.
-- [axon](https://github.com/dinglebear-ai/axon) - RAG, crawl, scrape, extract, and semantic search project.
-- [labby](https://github.com/dinglebear-ai/labby) - Homelab control plane and MCP gateway project.
+## Names
 
-## Documentation
+The project has a few names, on purpose:
 
-Start here:
+| What | Name |
+|---|---|
+| Repository | `dinglebear-ai/rapprise` |
+| Command | `rapprise` |
+| npm package | `@dinglebear/rapprise`, with the commands `rapprise` and `apprise-rmcp` |
+| Rust package | `apprise-mcp` |
+| MCP tools | `apprise_<name>` and the older `apprise` |
+| MCP registry | `ai.dinglebear/rapprise` |
+| Settings folder | `~/.apprise`, or `/data` in containers |
+| Settings | `APPRISE_*`, `APPRISE_MCP_*`, and `APPRISE_RMCP_*` for the npm package |
 
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md) - focused setup flow.
-- [`docs/INVENTORY.md`](docs/INVENTORY.md) - component inventory for actions,
-  CLI commands, env vars, and endpoints.
-- [`docs/README.md`](docs/README.md) - docs index.
-- [`server.json`](server.json) - MCP registry metadata.
-- [`packages/apprise-rmcp/README.md`](packages/apprise-rmcp/README.md) - npm
-  package launcher notes.
+## Related servers
 
-This README is curated. Generated or exhaustive catalogs should be refreshed in
-their own files and treated as the source of truth for current branch details.
+More MCP servers from Dinglebear:
+
+- [labby](https://github.com/dinglebear-ai/labby): puts all your MCP servers behind one address.
+- [rgotify](https://github.com/dinglebear-ai/rgotify): sends push notifications through Gotify.
+- [runifi](https://github.com/dinglebear-ai/runifi): looks after a UniFi network.
+- [rtailscale](https://github.com/dinglebear-ai/rtailscale): manages the devices, users and keys of a Tailscale network.
+- [unraid](https://github.com/dinglebear-ai/unraid): looks after an Unraid server.
+- [rarcane](https://github.com/dinglebear-ai/rarcane): manages Docker containers through Arcane.
+- [synapse](https://github.com/dinglebear-ai/synapse): looks after Docker and files on several computers over SSH.
+- [yarr](https://github.com/dinglebear-ai/yarr): works with Sonarr, Radarr, Prowlarr, Plex and other media apps.
+- [ytdl-rmcp](https://github.com/dinglebear-ai/rytdl): downloads videos and their details.
+- [cortex](https://github.com/dinglebear-ai/cortex): collects and searches the logs of your computers.
+- [axon](https://github.com/dinglebear-ai/axon): reads websites and searches what it found.
+- [lumen](https://github.com/dinglebear-ai/lumen): searches code by meaning, on your own computer.
+- [soma](https://github.com/dinglebear-ai/soma): the base for building servers like these.
+
+## More docs
+
+- [Quickstart](docs/QUICKSTART.md): from nothing to a first notification.
+- [Full list](docs/INVENTORY.md): every setting, and what each way to install checks.
+- [All docs](docs/README.md).
+- [`server.json`](server.json): its entry in the MCP registry.
 
 ## License
 
-Original Dinglebear-authored portions of this project are licensed under [AGPL-3.0-only](LICENSE). Separate commercial licensing is available for organizations that need terms outside the AGPL. Third-party material remains under its original license. See [LICENSING.md](https://github.com/dinglebear-ai/rapprise/blob/main/LICENSING.md).
+The parts written by Dinglebear are licensed under [AGPL-3.0-only](LICENSE). If your
+organization needs other terms, you can get a separate commercial license. Code from
+others keeps its own license. See
+[LICENSING.md](https://github.com/dinglebear-ai/rapprise/blob/main/LICENSING.md).

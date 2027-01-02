@@ -1,28 +1,59 @@
 ---
-title: "apprise-rmcp Quickstart"
+title: "Quickstart - rapprise"
 created: "2026-07-30"
-updated: "2026-07-30"
+updated: "2027-01-02"
 ---
 
-# apprise-rmcp quickstart
+# Quickstart
 
-Prerequisites are an Apprise API server plus Rust 1.99.1+ for source builds or
-Node.js plus GitHub CLI 2.68+ for the verified npm launcher. Windows users must
-have `gh.exe` on `PATH`. `APPRISE_URL` is optional and defaults to
-`http://localhost:8000`.
+Let Claude send you notifications through your Apprise server. It takes about 5
+minutes.
+
+## What you need
+
+- An Apprise API server. If you have none, start one with
+  `docker run --rm -p 8000:8000 caronc/apprise:latest`.
+- [Node.js](https://nodejs.org/), which brings the `npx` command.
+- [GitHub CLI 2.68+](https://cli.github.com), the `gh` command, on your `PATH`. It
+  checks that the download is genuine. On Windows that is `gh.exe`.
+
+No Node.js? See [the other ways to install rapprise](../README.md#install-it).
+
+## 1. Say where Apprise is
+
+Skip this if it runs at `http://localhost:8000`.
 
 ```bash
-git clone https://github.com/dinglebear-ai/rapprise
-cd rapprise
-cargo build --release
-./target/release/rapprise health --json
-./target/release/rapprise notify "Deploy complete" --tag ops --type success
+export APPRISE_URL=http://apprise.example.com:8000
+export APPRISE_TOKEN=...   # only if your Apprise server asks for one
 ```
 
-For another upstream, set `APPRISE_URL`; set `APPRISE_TOKEN` only if it is
-protected.
+## 2. Save a destination in Apprise
 
-## Stdio MCP
+Open your Apprise server in a browser, add where your messages should go, and save
+it under a name such as `ops`.
+
+## 3. Check that it works
+
+```bash
+npx -y @dinglebear/rapprise health
+npx -y @dinglebear/rapprise notify "Deploy complete" --tag ops --type success
+```
+
+`--tag` is the name you saved it under. If nothing arrives, run
+`npx -y @dinglebear/rapprise doctor`, which says what to fix.
+
+## 4. Connect Claude Code
+
+```bash
+claude mcp add apprise \
+  -e APPRISE_URL="${APPRISE_URL:-http://localhost:8000}" \
+  -- npx -y @dinglebear/rapprise mcp
+```
+
+If your Apprise server asks for a token, add `-e APPRISE_TOKEN="$APPRISE_TOKEN"` too.
+
+Or put it in a project's `.mcp.json`:
 
 ```json
 {
@@ -36,34 +67,32 @@ protected.
 }
 ```
 
-Stdio uses the local process boundary and ignores HTTP MCP auth settings.
+Start Claude Code again and ask: "Use Apprise to tell me that the deployment is done."
 
-## HTTP MCP
+## Share one server over the network
+
+Do this if several apps should use the same rapprise. For apps on this computer only:
 
 ```bash
-APPRISE_MCP_HOST=127.0.0.1 APPRISE_MCP_NO_AUTH=true ./target/release/rapprise serve
+APPRISE_MCP_HOST=127.0.0.1 APPRISE_MCP_NO_AUTH=true npx -y @dinglebear/rapprise serve
 curl -sf http://127.0.0.1:40050/health
 ```
 
-Any non-loopback deployment requires bearer or OAuth auth and TLS. See the
-[auth table](INVENTORY.md#authentication-decision-table).
+Run the second command in another terminal. It should print `{"status":"ok"}`.
 
-## Agent plugins
+For other computers, you must set a password or a sign-in, and use an `https://`
+address. See [who is let in](INVENTORY.md#authentication-decision-table). To run it in a
+container, see [Run it with Docker](../README.md#run-it-with-docker).
 
-The plugin is bundled stdio, not a service deployer:
+## Try the plugin
+
+From a copy of this repo, with [Rust](RUST.md) and `just` installed:
 
 ```bash
 just build-plugin
-claude plugin install ./plugins/apprise
+claude --plugin-dir ./plugins/apprise
 ```
 
-Portable Claude and Codex packages are in `plugins/apprise/claude` and `plugins/apprise/codex`, with Agent Plugins 1.0 and native manifests. They use the installed `rapprise mcp` binary on PATH and shared skills. On platforms without release assets, build locally and place the binary on PATH.
-
-The plugin ships no Claude Code hooks — nothing runs automatically on session
-start. Configure upstream values in process env or
-`${APPRISE_HOME:-~/.apprise}/.env`, then verify once by hand:
-
-```bash
-rapprise setup check    # read-only audit
-rapprise setup repair   # idempotent fix-up
-```
+The plugins in `plugins/apprise/claude` and `plugins/apprise/codex` use the `rapprise`
+command that is already on your `PATH`, so they need no build. None of them changes
+your computer by itself. [More about the plugins](../README.md#use-the-plugin).
