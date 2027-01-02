@@ -535,29 +535,40 @@ You need the files of this repo, Docker and a running Apprise server.
    mkdir -p ~/.apprise
    ```
 
-5. Start it:
+5. Say where the container should listen. The two addresses under `ports` in
+   `docker-compose.prod.yml` are only examples, and Docker can't start with them. Put
+   your own there. For this computer only, use this one line:
+
+   ```yaml
+   ports:
+     - "127.0.0.1:${APPRISE_MCP_HOST_PORT:-40050}:40050/tcp"
+   ```
+
+   To let other computers in, use this computer's own address instead of `127.0.0.1`.
+6. Start it, and check it at the address you chose:
 
    ```bash
    docker compose -f docker-compose.prod.yml up -d
    curl -sf http://127.0.0.1:40050/health
    ```
 
-Only this computer can reach the container at first. To change that, set
-`APPRISE_MCP_BIND_ADDRESS` in `.env` to an address of this computer, or to `0.0.0.0`
-for every network. `APPRISE_MCP_HOST_PORT` changes the port, and `APPRISE_DATA_DIR`
-the data folder.
+In `.env`, `APPRISE_MCP_HOST_PORT` changes the port and `APPRISE_DATA_DIR` the data
+folder.
 
 `/health` says that rapprise runs. It doesn't check Apprise. Use `rapprise health`
 or the `health` tool for that.
 
-`docker compose up -d` builds the image from your copy of the code instead.
+`docker compose up -d` builds the image from your copy of the code instead. It uses the
+same `ports`.
 
 To update later, `just rollout <image>` starts a new version and goes back to the old
 one if it doesn't come up well. `just rollback` goes back by hand.
 
 ## When something goes wrong
 
-Start with `rapprise doctor`. It checks your settings and the connection.
+Start with `rapprise doctor`. It checks your settings and the connection. Two of its
+warnings can be ignored: a missing `config.toml`, because that file is optional, and
+"apprise not found in PATH", because rapprise doesn't need a program of that name.
 
 | What you see | Why | What to do |
 |---|---|---|

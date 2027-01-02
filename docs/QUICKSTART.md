@@ -41,7 +41,8 @@ npx -y @dinglebear/rapprise notify "Deploy complete" --tag ops --type success
 ```
 
 `--tag` is the name you saved it under. If nothing arrives, run
-`npx -y @dinglebear/rapprise doctor`, which says what to fix.
+`npx -y @dinglebear/rapprise doctor`, which says what to fix. You can ignore its warnings
+about a missing `config.toml` and about "apprise not found in PATH".
 
 ## 4. Connect Claude Code
 

@@ -717,11 +717,10 @@ pub async fn run_doctor(config: &Config, json: bool) -> Result<()> {
             "~/.apprise/config.toml",
         ));
     } else {
-        // The file is optional: every setting also has an environment variable.
-        checks.push(DoctorCheck::pass(
+        checks.push(DoctorCheck::warn(
             "config",
             "Config file",
-            "no ~/.apprise/config.toml (optional), using the defaults and environment variables",
+            "~/.apprise/config.toml not found — create it or rely on env vars",
         ));
     }
 
@@ -781,7 +780,7 @@ pub async fn run_doctor(config: &Config, json: bool) -> Result<()> {
 
     // Binary in PATH
     {
-        match which_binary("rapprise") {
+        match which_binary("apprise") {
             Some(path) => {
                 checks.push(DoctorCheck::pass("config", "Binary in PATH", path));
             }
@@ -789,7 +788,7 @@ pub async fn run_doctor(config: &Config, json: bool) -> Result<()> {
                 checks.push(DoctorCheck::warn(
                     "config",
                     "Binary in PATH",
-                    "rapprise not found in PATH — add the folder that holds it to PATH",
+                    "apprise not found in PATH — add ~/.local/bin to PATH",
                 ));
             }
         }
@@ -989,7 +988,7 @@ fn print_doctor_report(checks: &[DoctorCheck]) {
     if issues == 0 {
         println!("  All checks passed.");
     } else {
-        println!("  {issues} issue(s) found. Fix them before running: rapprise serve");
+        println!("  {issues} issue(s) found. Fix them before running: apprise serve");
     }
     println!();
 }
