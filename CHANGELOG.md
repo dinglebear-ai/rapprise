@@ -33,6 +33,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Add a logo, a README banner and an icon for every kind of tool. MCP apps now show them for the server and its tools.
 
+### Fixed
+
+- `rapprise setup repair` keeps your own lines and notes in `.env`. It used to drop everything but the main settings, and it saved a password with a space in it in a way that couldn't be read back.
+- `docker-compose.prod.yml` starts without editing. It opens the port for this computer only; set `APPRISE_MCP_BIND_ADDRESS` to open it at another address.
+- `rapprise doctor` no longer reports a missing `config.toml` or a missing `apprise` program as problems.
+
 ### Changed
 
 

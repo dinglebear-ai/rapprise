@@ -108,6 +108,98 @@ fn setup_repair_replaces_existing_env_repeatedly() {
     assert!(env_file.contains("APPRISE_URL=http://apprise.example:8000"));
 }
 
+#[test]
+fn setup_repair_keeps_everything_else_in_the_env_file() {
+    let dir = tempdir().unwrap();
+    let env_path = dir.path().join(".env");
+    std::fs::write(
+        &env_path,
+        "# my notes\n\
+         APPRISE_URL=http://old.example\n\
+         \n\
+         APPRISE_MCP_ALLOWED_HOSTS=nas.example\n\
+         RUST_LOG=debug # noisy\n\
+         export MY_OWN=\"two words\"\n",
+    )
+    .unwrap();
+
+    let repair = || {
+        let output = base_command(dir.path())
+            .args(["setup", "repair"])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "stderr: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        std::fs::read_to_string(&env_path).unwrap()
+    };
+    let first = repair();
+    assert!(
+        first.starts_with(
+            "# my notes\n\
+             APPRISE_URL=http://apprise.example:8000\n\
+             \n\
+             APPRISE_MCP_ALLOWED_HOSTS=nas.example\n\
+             RUST_LOG=debug # noisy\n\
+             export MY_OWN=\"two words\"\n"
+        ),
+        "{first}"
+    );
+    assert!(first.contains("\nAPPRISE_MCP_TOKEN=mcp-secret\n"));
+    assert_eq!(repair(), first, "a second repair must change nothing");
+}
+
+#[test]
+fn setup_repair_writes_values_that_can_be_read_back() {
+    for secret in ["two words", "a#b", "pa$HOME", "it's \"q\" $x \\ y"] {
+        let dir = tempdir().unwrap();
+        let output = base_command(dir.path())
+            .env("APPRISE_MCP_TOKEN", secret)
+            .args(["setup", "repair"])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "stderr: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let saved = dotenvy::from_path_iter(dir.path().join(".env"))
+            .unwrap()
+            .map(Result::unwrap)
+            .find(|(key, _)| key == "APPRISE_MCP_TOKEN")
+            .unwrap();
+        assert_eq!(saved.1, secret);
+    }
+}
+
+#[test]
+fn doctor_does_not_complain_about_optional_things() {
+    let dir = tempdir().unwrap();
+    let output = base_command(dir.path())
+        .current_dir(dir.path())
+        .env("PATH", "")
+        .args(["doctor", "--json"])
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&output.stdout);
+    let checks: Value = serde_json::Deserializer::from_str(&text)
+        .into_iter()
+        .next()
+        .unwrap()
+        .unwrap();
+    for name in ["Config file", "Binary in PATH"] {
+        let check = checks
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|check| check["name"] == name)
+            .unwrap();
+        assert_eq!(check["ok"], true, "{check}");
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn setup_repair_refuses_symlinked_env_file() {
