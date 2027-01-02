@@ -5,7 +5,9 @@ pub(super) const APPRISE_ACTIONS: &[&str] = &["notify", "notify_url", "health", 
 pub(super) fn tool_definitions() -> Vec<Value> {
     let mut tools = vec![json!({
         "name": "apprise",
-        "description": "Send push notifications via the Apprise API server. Use action=help for documentation.",
+        "description": "Legacy mixed-operation Apprise dispatcher. Prefer individual apprise_* tools for scoped inputs and operation-specific safety hints.",
+        "annotations": {"readOnlyHint": false, "destructiveHint": true},
+        "outputSchema": super::output_schema::schema("apprise"),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -33,7 +35,7 @@ pub(super) fn tool_definitions() -> Vec<Value> {
                 },
                 "urls": {
                     "type": "string",
-                    "description": "Apprise URL schema string for stateless notify_url action (e.g. 'slack://token')."
+                    "description": "Apprise URL schema string for stateless notify_url. Prefer the typed apprise_notify_url with non-secret destinations."
                 }
             },
             "required": ["action"]

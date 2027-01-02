@@ -8,7 +8,7 @@ use rmcp::{
         GetPromptRequestParams, GetPromptResponse, Implementation, ListPromptsResult,
         ListResourcesResult, ListToolsResult, PaginatedRequestParams, ReadResourceRequestParams,
         ReadResourceResponse, ReadResourceResult, Resource, ResourceContents, ServerCapabilities,
-        ServerConfig, Tool,
+        ServerConfig, Tool, ToolAnnotations,
     },
     service::RequestContext,
     transport::streamable_http_server::{
@@ -88,7 +88,7 @@ impl ServerHandler for AppriseRmcpServer {
                     elapsed_ms = started.elapsed().as_millis(),
                     "MCP tool execution completed"
                 );
-                tool_result_from_json(result)
+                tool_result_from_json(&tool_name, result)
             }
             Err(error) if error.is_validation() => {
                 self.state.counters.inc_errors();
@@ -175,6 +175,7 @@ impl ServerHandler for AppriseRmcpServer {
     // ── server info ───────────────────────────────────────────────────────────
 
     fn get_info(&self) -> ServerConfig {
+        let instructions = "Use the individual apprise_* tools; apprise_help documents inputs and the legacy apprise action router is for compatibility. For notification delivery use apprise_notify: key selects a saved configuration, tag filters its destinations; omitting key uses server defaults. Use apprise_notify_url only with non-secret destinations; upstream credentials are configured on the server, never supplied as tool arguments. apprise_config_health checks one configuration; apprise_status reports local counters. Authenticated HTTP tools require apprise:notify or apprise:admin for notification and discovery operations, and apprise:admin for configuration management, metrics and reminders. Help has no extra scope requirement. Stdio is trusted local process access. Preview reminder schedules before creating them; only send notifications or change configuration with user authorization. Supply confirm=true only after approval for configuration move/delete and reminder delete/test; reminder test sends a real notification.";
         ServerConfig::new(
             ServerCapabilities::builder()
                 .enable_tools()
@@ -182,10 +183,12 @@ impl ServerHandler for AppriseRmcpServer {
                 .enable_prompts()
                 .build(),
         )
-        .with_server_info(Implementation::new(
-            self.state.config.server_name.clone(),
-            env!("CARGO_PKG_VERSION"),
-        ))
+        .with_server_info(
+            Implementation::new(self.state.config.server_name.clone(), env!("CARGO_PKG_VERSION"))
+                .with_title("Apprise RMCP")
+                .with_description("Send Apprise notifications and manage saved configurations and reminders over MCP and CLI."),
+        )
+        .with_instructions(instructions)
     }
 }
 
@@ -247,17 +250,28 @@ fn rmcp_tool_from_json(value: Value) -> Result<Tool, ErrorData> {
         .and_then(Value::as_object)
         .cloned()
         .ok_or_else(|| ErrorData::internal_error("tool definition missing inputSchema", None))?;
-    Ok(Tool::new_with_raw(
+    let annotations: ToolAnnotations = serde_json::from_value(value["annotations"].clone())
+        .map_err(|_| ErrorData::internal_error("invalid tool annotations", None))?;
+    let output_schema = value["outputSchema"]
+        .as_object()
+        .cloned()
+        .ok_or_else(|| ErrorData::internal_error("tool definition missing outputSchema", None))?;
+    let mut tool = Tool::new_with_raw(
         Cow::Owned(name.to_string()),
         description,
         Arc::new(input_schema),
-    ))
+    )
+    .with_annotations(annotations);
+    tool.output_schema = Some(Arc::new(output_schema));
+    Ok(tool)
 }
 
-fn tool_result_from_json(value: Value) -> Result<CallToolResponse, ErrorData> {
+fn tool_result_from_json(name: &str, value: Value) -> Result<CallToolResponse, ErrorData> {
     let text = serde_json::to_string_pretty(&value)
         .map_err(|e| ErrorData::internal_error(format!("serialization error: {e}"), None))?;
-    Ok(CallToolResult::success(vec![ContentBlock::text(text)]).into())
+    let mut result = CallToolResult::success(vec![ContentBlock::text(text)]);
+    result.structured_content = Some(super::output_schema::structured(name, &value));
+    Ok(result.into())
 }
 
 // ── auth helpers ──────────────────────────────────────────────────────────────

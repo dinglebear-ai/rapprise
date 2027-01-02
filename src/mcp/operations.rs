@@ -33,6 +33,9 @@ fn schema<T: JsonSchema>() -> Value {
     if let Some(map) = value.as_object_mut() {
         map.remove("$schema");
         map.remove("title");
+        // Empty request structs must still have an explicit closed object shape.
+        map.entry("properties").or_insert_with(|| json!({}));
+        map.entry("required").or_insert_with(|| json!([]));
         if let Some(props) = map.get_mut("properties").and_then(Value::as_object_mut) {
             for name in ["key", "id", "tag", "body"] {
                 if let Some(prop) = props.get_mut(name) {
@@ -324,8 +327,26 @@ static OPS: &[Operation] = &[
 ];
 
 pub(super) fn definitions() -> impl Iterator<Item = Value> {
-    OPS.iter()
-        .map(|op| json!({"name":op.name,"description":op.description,"inputSchema":operation_schema(op)}))
+    OPS.iter().map(|op| {
+        // Access scope is independent of read-only semantics: resolve is a
+        // POST preview/validation with no persistent change, while reminder
+        // test is a real send and all reminder edits are writes.
+        let read_only = op.method == Method::GET || op.name == "apprise_resolve";
+        let additive = matches!(
+            op.name,
+            "apprise_notify"
+                | "apprise_notify_url"
+                | "apprise_reminder_create"
+                | "apprise_reminder_test"
+        );
+        json!({
+            "name": op.name,
+            "description": op.description,
+            "inputSchema": operation_schema(op),
+            "outputSchema": super::output_schema::schema(op.name),
+            "annotations": {"readOnlyHint": read_only, "destructiveHint": !read_only && !additive}
+        })
+    })
 }
 pub(super) fn admin(name: &str) -> bool {
     OPS.iter().any(|op| op.name == name && op.admin)
