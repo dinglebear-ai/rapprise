@@ -440,7 +440,7 @@ These matter when you run `rapprise serve`.
 | `APPRISE_MCP_PORT` | `40050` | The port it listens on |
 | `APPRISE_MCP_TOKEN` | empty | The password apps must send to use rapprise |
 | `APPRISE_MCP_NO_AUTH` | `false` | `true` turns the password check off. Only works when rapprise listens on this computer alone |
-| `APPRISE_MCP_ALLOWED_HOSTS` | empty | Extra host names that apps may use to reach rapprise, separated by commas |
+| `APPRISE_MCP_ALLOWED_HOSTS` | empty | The names or addresses other computers use to reach rapprise, separated by commas, such as `192.168.1.5,myserver`. Without it only `localhost` and the public address work |
 | `APPRISE_MCP_ALLOWED_ORIGINS` | empty | Extra websites that may call rapprise from a browser, separated by commas |
 | `RUST_LOG` | `info` for the server, `warn` otherwise | How much rapprise writes to its log |
 
@@ -546,8 +546,7 @@ You need the files of this repo, Docker and a running Apprise server.
 
    To let other computers in, use this computer's own address instead of `127.0.0.1`.
    Also add that address to `APPRISE_MCP_ALLOWED_HOSTS` in `.env`, such as
-   `192.168.1.5`, or rapprise refuses them. With another port, add it too:
-   `192.168.1.5:8050`.
+   `192.168.1.5`, or rapprise refuses them.
 6. Start it, and check it at the address you chose:
 
    ```bash
@@ -581,6 +580,7 @@ warnings can be ignored: a missing `config.toml`, because that file is optional,
 | `rapprise health` fails | Apprise can't be reached | Check `APPRISE_URL` and that the Apprise server runs |
 | `notify` worked, but nothing arrives | Apprise has no destination under that name | Check the saved configuration in Apprise, or leave out `--tag` to use its defaults |
 | `notify_url` fails | The address is wrong, or the service refused it | Try the address in Apprise itself |
+| `Host header is not allowed` | You use a name or address that rapprise doesn't know | Add it to `APPRISE_MCP_ALLOWED_HOSTS` |
 | Your app reports broken JSON | Something wrote log lines into the connection | Start rapprise directly with `rapprise mcp`, not through a script that prints text |
 | npx stops with `provenance verification failed` | `gh` is missing or too old, or the download isn't genuine | Install GitHub CLI 2.68 or newer and try again |
 | npx says that the program is missing | The download failed or was skipped | Install again, check `APPRISE_RMCP_VERSION`, or [build it from source](#build-it-from-source) |
