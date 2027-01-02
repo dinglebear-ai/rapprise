@@ -109,6 +109,34 @@ fn setup_repair_replaces_existing_env_repeatedly() {
 }
 
 #[test]
+fn setup_repair_saves_the_switch_from_google_sign_in_to_a_password() {
+    for (before, after) in [
+        (
+            "APPRISE_MCP_AUTH_MODE=oauth\n",
+            Some("APPRISE_MCP_AUTH_MODE=bearer"),
+        ),
+        ("RUST_LOG=debug\n", None),
+    ] {
+        let dir = tempdir().unwrap();
+        let env_path = dir.path().join(".env");
+        std::fs::write(&env_path, before).unwrap();
+        let output = base_command(dir.path())
+            .env("APPRISE_MCP_AUTH_MODE", "bearer")
+            .args(["setup", "repair"])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "stderr: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let env_file = std::fs::read_to_string(&env_path).unwrap();
+        let mode = env_file.lines().find(|line| line.contains("AUTH_MODE"));
+        assert_eq!(mode, after, "{env_file}");
+    }
+}
+
+#[test]
 fn setup_repair_keeps_everything_else_in_the_env_file() {
     let dir = tempdir().unwrap();
     let env_path = dir.path().join(".env");

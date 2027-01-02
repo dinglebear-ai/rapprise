@@ -482,7 +482,15 @@ fn write_setup_env(data_dir: &Path, config: &Config) -> Result<()> {
         Err(error) => return Err(error.into()),
     };
 
-    let merged = merge_env(&existing, &setup_env_settings(config))?;
+    let mut settings = setup_env_settings(config);
+    // Only replaces a mode that is already there: a new line would hide `config.toml`.
+    if config.mcp.auth.mode != AuthMode::OAuth
+        && parse_env(&existing)?.contains_key("APPRISE_MCP_AUTH_MODE")
+    {
+        settings.push(("APPRISE_MCP_AUTH_MODE", "bearer".into()));
+    }
+
+    let merged = merge_env(&existing, &settings)?;
     if merged != existing {
         replace_file_atomically(data_dir, &env_path, merged.as_bytes())?;
     }
