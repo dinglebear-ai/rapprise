@@ -29,7 +29,9 @@
       "Notify the ops-alerts tag that a deployment completed successfully.",
       "Check the Apprise notification server health status."
     ],
-    "brandColor": "#29B6F6"
+    "brandColor": "#29B6F6",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png"
   },
   "author": {
     "name": "Jacob Magar",

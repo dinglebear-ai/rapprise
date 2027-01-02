@@ -29,6 +29,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Add a logo, a README banner and an icon for every kind of tool. MCP apps now show them for the server and its tools.
+
 ### Changed
 
 
