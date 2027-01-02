@@ -1,4 +1,5 @@
 use anyhow::{Result, bail};
+use std::collections::HashMap;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -465,53 +466,8 @@ fn setup_data_dir() -> PathBuf {
     apprise_mcp::config::default_data_dir()
 }
 
+/// Saves the current settings to `.env` and leaves everything else in the file alone.
 fn write_setup_env(data_dir: &Path, config: &Config) -> Result<()> {
-    let mut lines = vec![
-        format!("APPRISE_URL={}", config.apprise.url),
-        format!("APPRISE_MCP_HOST={}", config.mcp.host),
-        format!("APPRISE_MCP_PORT={}", config.mcp.port),
-        format!("APPRISE_MCP_NO_AUTH={}", config.mcp.no_auth),
-    ];
-
-    if !config.apprise.token.is_empty() {
-        lines.push(format!("APPRISE_TOKEN={}", config.apprise.token));
-    }
-    if let Some(token) = config
-        .mcp
-        .api_token
-        .as_deref()
-        .filter(|value| !value.is_empty())
-    {
-        lines.push(format!("APPRISE_MCP_TOKEN={token}"));
-    }
-    if config.mcp.auth.mode == AuthMode::OAuth {
-        lines.push("APPRISE_MCP_AUTH_MODE=oauth".into());
-        if let Some(value) = &config.mcp.auth.public_url {
-            lines.push(format!("APPRISE_MCP_PUBLIC_URL={value}"));
-        }
-        if let Some(value) = &config.mcp.auth.google_client_id {
-            lines.push(format!("APPRISE_MCP_GOOGLE_CLIENT_ID={value}"));
-        }
-        if let Some(value) = &config.mcp.auth.google_client_secret {
-            lines.push(format!("APPRISE_MCP_GOOGLE_CLIENT_SECRET={value}"));
-        }
-        if let Some(value) = &config.mcp.auth.token_encryption_key {
-            lines.push(format!("APPRISE_MCP_TOKEN_ENCRYPTION_KEY={value}"));
-        }
-        if !config.mcp.auth.admin_email.is_empty() {
-            lines.push(format!(
-                "APPRISE_MCP_AUTH_ADMIN_EMAIL={}",
-                config.mcp.auth.admin_email
-            ));
-        }
-    }
-
-    for line in &lines {
-        if line.contains(['\n', '\r']) {
-            bail!("refusing to write a multiline value to the setup environment file");
-        }
-    }
-
     let env_path = data_dir.join(".env");
     if std::fs::symlink_metadata(&env_path).is_ok_and(|metadata| metadata.file_type().is_symlink())
     {
@@ -520,17 +476,143 @@ fn write_setup_env(data_dir: &Path, config: &Config) -> Result<()> {
             env_path.display()
         );
     }
-    replace_file_atomically(
-        data_dir,
-        &env_path,
-        format!("{}\n", lines.join("\n")).as_bytes(),
-    )?;
+    let existing = match std::fs::read_to_string(&env_path) {
+        Ok(contents) => contents,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => return Err(error.into()),
+    };
+
+    let mut settings = setup_env_settings(config);
+    // Only replaces a mode that is already there: a new line would hide `config.toml`.
+    if config.mcp.auth.mode != AuthMode::OAuth
+        && parse_env(&existing)?.contains_key("APPRISE_MCP_AUTH_MODE")
+    {
+        settings.push(("APPRISE_MCP_AUTH_MODE", "bearer".into()));
+    }
+
+    let merged = merge_env(&existing, &settings)?;
+    if merged != existing {
+        replace_file_atomically(data_dir, &env_path, merged.as_bytes())?;
+    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&env_path, std::fs::Permissions::from_mode(0o600))?;
     }
     Ok(())
+}
+
+fn setup_env_settings(config: &Config) -> Vec<(&'static str, String)> {
+    let mcp = &config.mcp;
+    let mut settings = vec![
+        ("APPRISE_URL", config.apprise.url.clone()),
+        ("APPRISE_MCP_HOST", mcp.host.clone()),
+        ("APPRISE_MCP_PORT", mcp.port.to_string()),
+        ("APPRISE_MCP_NO_AUTH", mcp.no_auth.to_string()),
+    ];
+    if !config.apprise.token.is_empty() {
+        settings.push(("APPRISE_TOKEN", config.apprise.token.clone()));
+    }
+    if let Some(token) = mcp.api_token.as_ref().filter(|value| !value.is_empty()) {
+        settings.push(("APPRISE_MCP_TOKEN", token.clone()));
+    }
+    if mcp.auth.mode == AuthMode::OAuth {
+        settings.push(("APPRISE_MCP_AUTH_MODE", "oauth".into()));
+        for (key, value) in [
+            ("APPRISE_MCP_PUBLIC_URL", &mcp.auth.public_url),
+            ("APPRISE_MCP_GOOGLE_CLIENT_ID", &mcp.auth.google_client_id),
+            (
+                "APPRISE_MCP_GOOGLE_CLIENT_SECRET",
+                &mcp.auth.google_client_secret,
+            ),
+            (
+                "APPRISE_MCP_TOKEN_ENCRYPTION_KEY",
+                &mcp.auth.token_encryption_key,
+            ),
+        ] {
+            if let Some(value) = value {
+                settings.push((key, value.clone()));
+            }
+        }
+        if !mcp.auth.admin_email.is_empty() {
+            settings.push(("APPRISE_MCP_AUTH_ADMIN_EMAIL", mcp.auth.admin_email.clone()));
+        }
+    }
+    settings
+}
+
+/// Puts `settings` into the text of an `.env` file. Comments, settings that are not in
+/// the list and lines that already hold the right value stay exactly as they were.
+fn merge_env(existing: &str, settings: &[(&str, String)]) -> Result<String> {
+    for (key, value) in settings {
+        if value.contains(['\n', '\r']) {
+            bail!("refusing to write a multiline value for {key} to the setup environment file");
+        }
+    }
+
+    let before = parse_env(existing)?;
+    let mut lines: Vec<String> = existing.lines().map(String::from).collect();
+    for (key, value) in settings {
+        if before.get(*key) == Some(value) {
+            continue;
+        }
+        let line = format!("{key}={}", quote_env_value(value));
+        // The last line for a key is the one that counts when the file is read.
+        match lines
+            .iter()
+            .rposition(|line| env_line_key(line) == Some(*key))
+        {
+            Some(index) => lines[index] = line,
+            None => lines.push(line),
+        }
+    }
+
+    let mut merged = lines.join("\n");
+    if !merged.is_empty() {
+        merged.push('\n');
+    }
+    if existing.trim_end_matches('\n') == merged.trim_end_matches('\n') {
+        return Ok(existing.to_owned());
+    }
+
+    // Read the result back, so that a file this can't edit safely is left untouched.
+    let mut expected = before;
+    for (key, value) in settings {
+        expected.insert((*key).to_owned(), value.clone());
+    }
+    if !parse_env(&merged).is_ok_and(|actual| actual == expected) {
+        bail!("could not update the environment file without changing other settings in it");
+    }
+    Ok(merged)
+}
+
+fn parse_env(contents: &str) -> Result<HashMap<String, String>> {
+    dotenvy::from_read_iter(contents.as_bytes())
+        .collect::<std::result::Result<_, _>>()
+        // The parser's own message repeats the line, which can hold a password.
+        .map_err(|_| anyhow::anyhow!("the environment file has a line that can't be read"))
+}
+
+fn env_line_key(line: &str) -> Option<&str> {
+    let (key, _) = line.trim_start().split_once('=')?;
+    Some(key.strip_prefix("export ").unwrap_or(key).trim())
+}
+
+fn quote_env_value(value: &str) -> String {
+    let plain = value
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || "-_./:@,+=%".contains(c));
+    if plain {
+        value.to_owned()
+    } else if value.contains('\'') {
+        let escaped = value
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('$', "\\$");
+        format!("\"{escaped}\"")
+    } else {
+        format!("'{value}'")
+    }
 }
 
 fn replace_file_atomically(directory: &Path, destination: &Path, contents: &[u8]) -> Result<()> {
@@ -708,21 +790,16 @@ pub async fn run_doctor(config: &Config, json: bool) -> Result<()> {
     // ── 1. Config ─────────────────────────────────────────────────────────────
     let data_dir = apprise_mcp::config::default_data_dir();
 
-    // Config file
-    let config_path = data_dir.join("config.toml");
-    if config_path.exists() {
-        checks.push(DoctorCheck::pass(
-            "config",
-            "Config file",
-            "~/.apprise/config.toml",
-        ));
-    } else {
-        checks.push(DoctorCheck::warn(
-            "config",
-            "Config file",
-            "~/.apprise/config.toml not found — create it or rely on env vars",
-        ));
-    }
+    // Config file. The server reads it from the folder it starts in, and it is optional.
+    checks.push(DoctorCheck::pass(
+        "config",
+        "Config file",
+        if Path::new("config.toml").is_file() {
+            "config.toml in this folder"
+        } else {
+            "no config.toml in this folder (optional)"
+        },
+    ));
 
     // Data directory writable
     {
@@ -778,21 +855,14 @@ pub async fn run_doctor(config: &Config, json: bool) -> Result<()> {
         }
     }
 
-    // Binary in PATH
-    {
-        match which_binary("apprise") {
-            Some(path) => {
-                checks.push(DoctorCheck::pass("config", "Binary in PATH", path));
-            }
-            None => {
-                checks.push(DoctorCheck::warn(
-                    "config",
-                    "Binary in PATH",
-                    "apprise not found in PATH — add ~/.local/bin to PATH",
-                ));
-            }
-        }
-    }
+    // Binary in PATH. npx and Docker work without it, so a missing one is not a problem.
+    checks.push(DoctorCheck::pass(
+        "config",
+        "Binary in PATH",
+        which_binary("rapprise").unwrap_or_else(|| {
+            "no rapprise in PATH (only needed to start it by name; npx and Docker don't)".into()
+        }),
+    ));
 
     // ── 2. Service credentials ────────────────────────────────────────────────
 
@@ -988,7 +1058,7 @@ fn print_doctor_report(checks: &[DoctorCheck]) {
     if issues == 0 {
         println!("  All checks passed.");
     } else {
-        println!("  {issues} issue(s) found. Fix them before running: apprise serve");
+        println!("  {issues} issue(s) found. Fix them before running: rapprise serve");
     }
     println!();
 }

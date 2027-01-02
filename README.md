@@ -263,9 +263,8 @@ rapprise setup check     # look only: folder, settings file, password and port 4
 rapprise setup repair    # create ~/.apprise and write the current settings to its .env
 ```
 
-`setup repair` replaces `~/.apprise/.env` with the main settings it finds. Extra
-lines you added to that file, such as allowed hosts or limits, are lost, so keep a
-copy. Both commands ask for `APPRISE_MCP_TOKEN`. An app that starts rapprise itself
+`setup repair` keeps what is already in `~/.apprise/.env`, including your notes and
+extra settings. It only adds or updates the main settings. Both commands ask for `APPRISE_MCP_TOKEN`. An app that starts rapprise itself
 doesn't need it, so there you can set `APPRISE_MCP_NO_AUTH=true` for the check.
 
 ## What it can do
@@ -535,18 +534,15 @@ You need the files of this repo, Docker and a running Apprise server.
    mkdir -p ~/.apprise
    ```
 
-5. Say where the container should listen. The two addresses under `ports` in
-   `docker-compose.prod.yml` are only examples, and Docker can't start with them. Put
-   your own there. For this computer only, use this one line:
+5. Choose who can reach it. At first that is only this computer. To let other computers
+   in, put this computer's own address in `.env`, such as:
 
-   ```yaml
-   ports:
-     - "127.0.0.1:${APPRISE_MCP_HOST_PORT:-40050}:40050/tcp"
+   ```bash
+   APPRISE_MCP_BIND_ADDRESS=192.168.1.5
+   APPRISE_MCP_ALLOWED_HOSTS=192.168.1.5
    ```
 
-   To let other computers in, use this computer's own address instead of `127.0.0.1`.
-   Also add that address to `APPRISE_MCP_ALLOWED_HOSTS` in `.env`, such as
-   `192.168.1.5`, or rapprise refuses them.
+   The first opens the port at that address. Without the second, rapprise refuses them.
 6. Start it, and check it at the address you chose:
 
    ```bash
@@ -568,9 +564,8 @@ one if it doesn't come up well. `just rollback` goes back by hand.
 
 ## When something goes wrong
 
-Start with `rapprise doctor`. It checks your settings and the connection. Two of its
-warnings can be ignored: a missing `config.toml`, because that file is optional, and
-"apprise not found in PATH", because rapprise doesn't need a program of that name.
+Start with `rapprise doctor`. It checks your settings and the connection, and says what
+to fix.
 
 | What you see | Why | What to do |
 |---|---|---|

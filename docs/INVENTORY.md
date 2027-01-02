@@ -79,7 +79,8 @@ in containers).
 - `APPRISE_HOME` is the data folder when you run rapprise yourself. With Docker Compose,
   `APPRISE_DATA_DIR` is the folder on your computer that the container sees as `/data`.
 - `APPRISE_MCP_HOST_PORT` is the port Docker Compose opens, `40050` unless you change it.
-  The addresses are in `docker-compose.prod.yml` itself.
+- `APPRISE_MCP_BIND_ADDRESS` is the address it opens that port on, `127.0.0.1` (this
+  computer only) unless you change it.
 - `RUST_LOG` is `info` for the server and `warn` for everything else.
 
 <a id="authentication-decision-table"></a>
