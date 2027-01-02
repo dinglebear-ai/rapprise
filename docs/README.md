@@ -1,18 +1,18 @@
-# apprise-rmcp documentation
+# rapprise docs
 
-`apprise-rmcp` is a Rust MCP bridge and `rapprise` CLI for an external
-Apprise API server.
+rapprise lets AI apps send notifications through your Apprise server. Start with the
+[README](../README.md) or the quickstart.
 
-| Document | Purpose |
+| Page | What is in it |
 |---|---|
-| [Quickstart](QUICKSTART.md) | Build, configure, and call the server |
-| [Inventory](INVENTORY.md) | Actions, config, auth, install support, versions |
-| [Architecture](stack/ARCH.md) | Runtime layers and trust boundaries |
-| [Technology](stack/TECH.md) | Implementation choices |
-| [Prerequisites](stack/PRE-REQS.md) | Development/deployment requirements |
-| [Rust guide](RUST.md) | Rust project notes |
-| [Changelog](../CHANGELOG.md) | Release history |
+| [Quickstart](QUICKSTART.md) | From nothing to a first notification |
+| [Full list](INVENTORY.md) | Every setting, who is let in, and what each way to install checks |
+| [How it is built](stack/ARCH.md) | The parts, and what each one does |
+| [What it is built with](stack/TECH.md) | The main libraries |
+| [What you need](stack/PRE-REQS.md) | To run it and to work on it |
+| [Set up Rust](RUST.md) | What you need to build it |
+| [Changelog](../CHANGELOG.md) | What changed in each release |
 
-Canonical package/repo name is `apprise-rmcp`, executable is `rapprise`,
-MCP HTTP is port `40050`, and upstream defaults to
-`http://localhost:8000`.
+The command is `rapprise` and the npm package is `@dinglebear/rapprise`. The server
+listens on port `40050`, and looks for Apprise at `http://localhost:8000` unless you
+say otherwise.

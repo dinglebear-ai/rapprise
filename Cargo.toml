@@ -69,7 +69,7 @@ repository.workspace = true
 publish = false
 categories = ["command-line-utilities", "api-bindings", "network-programming", "development-tools"]
 keywords = ["mcp", "apprise", "notifications", "rmcp", "homelab"]
-description = "Apprise notifications over MCP and CLI with authenticated stdio and HTTP transports."
+description = "Lets your AI app send notifications to Slack, Discord, email, phones and more through Apprise."
 autobins = false
 
 [[bin]]

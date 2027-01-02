@@ -49,7 +49,8 @@ if grep -F 'raw.githubusercontent.com/jmagar/rapprise' README.md >/dev/null; the
   echo "README must not execute unverified raw installer content" >&2
   exit 1
 fi
-grep -F 'just build-plugin && claude plugin install' README.md >/dev/null
+# `claude plugin install` only takes plugins from a marketplace, never a folder.
+grep -F 'just build-plugin && claude --plugin-dir' README.md >/dev/null
 grep -F 'just build-plugin' docs/QUICKSTART.md >/dev/null
 grep -E '^build-plugin:' Justfile >/dev/null
 grep -F 'notify`, `notify_url`, `health`, `status`, `help' CLAUDE.md >/dev/null

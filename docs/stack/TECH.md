@@ -1,18 +1,17 @@
 ---
-title: "Technology Choices"
+title: "What rapprise is built with"
 created: "2026-07-30"
-updated: "2026-07-30"
+updated: "2027-01-02"
 ---
 
-# Technology choices
+# What rapprise is built with
 
-- Rust/Tokio: native `rapprise` for CLI, stdio, and HTTP.
-- rmcp 3.17.1: MCP schemas, prompts, lifecycle, and transports.
-- Axum/tower-http 0.7: HTTP routing, limits, CORS, and tracing.
-- reqwest 0.13/rustls: outbound Apprise API calls.
-- serde/TOML/dotenvy: config and canonical data-directory env.
-- labby-auth 2.11.0: bearer and Google OAuth/JWT for HTTP MCP.
-- npm launcher: downloads and launches matching native assets.
+- Rust/Tokio: one program for the commands, stdio and HTTP.
+- rmcp 3.17.1: the MCP protocol, with its tools, prompts and connections.
+- Axum/tower-http 0.7: HTTP addresses, size limits, CORS and logging.
+- reqwest 0.13/rustls: the calls to Apprise.
+- serde/TOML/dotenvy: `config.toml` and the `.env` file.
+- labby-auth 2.11.0: the password check and sign-in with Google.
+- npm launcher: downloads the program that fits your computer and starts it.
 
-This application does not ingest syslog, index logs, or own notification
-destinations; the upstream Apprise API owns destination configuration.
+rapprise stores no destinations. Apprise does that.

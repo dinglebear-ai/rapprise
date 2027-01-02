@@ -1,10 +1,10 @@
 ---
-title: "apprise-rmcp Architecture"
+title: "How rapprise is built"
 created: "2026-07-30"
-updated: "2026-07-30"
+updated: "2027-01-02"
 ---
 
-# apprise-rmcp architecture
+# How rapprise is built
 
 ```text
 MCP client / rapprise CLI
@@ -21,15 +21,16 @@ MCP client / rapprise CLI
  configured notification backends
 ```
 
-| Layer | Responsibility |
+| Part | What it does |
 |---|---|
-| `src/main.rs` | Process mode, config, HTTP auth assembly |
-| `src/cli.rs` | CLI/output plus setup, doctor, and self-install |
-| `src/mcp/` | Tool/prompt schema, dispatch, HTTP transport |
-| `src/app.rs` | Notification application logic |
-| `src/apprise.rs` | Outbound Apprise HTTP protocol |
-| Apprise API | Destinations, tags, credentials, delivery semantics |
+| `src/main.rs` | Reads the arguments and settings, and starts the right mode |
+| `src/runtime.rs` | Sets up who is let in, and refuses to start when that isn't safe |
+| `src/cli.rs` | The commands and their output, `setup` and `doctor` |
+| `src/mcp/` | The tools, the prompt and the HTTP server |
+| `src/app.rs` | The actual work |
+| `src/apprise.rs` | The calls to Apprise |
+| Apprise API | Destinations, tags, their passwords, schedules and sending |
 
-`APPRISE_TOKEN` is outbound; `APPRISE_MCP_TOKEN` authenticates HTTP clients.
-`notify_url` carries sensitive destination URLs by design. Unauthenticated
-HTTP is loopback-only.
+rapprise sends `APPRISE_TOKEN` to Apprise. Apps send `APPRISE_MCP_TOKEN` to rapprise.
+The addresses passed to `notify_url` can hold secrets. HTTP without a password or sign-in
+only works on loopback, which is this computer.

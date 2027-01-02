@@ -1,7 +1,7 @@
 ---
-title: "Rust Build Setup"
+title: "Set up Rust"
 created: "2026-07-30"
-updated: "2026-07-30"
+updated: "2027-01-02"
 doc_type: "guide"
 status: "active"
 owner: "apprise-mcp"
@@ -15,33 +15,27 @@ upstream_refs:
 last_reviewed: "2026-07-13"
 ---
 
-# Rust Build Setup
+# Set up Rust
 
-This repo follows the build conventions of the rmcp server family.
-The canonical reference is [soma/docs/RUST.md](https://github.com/dinglebear-ai/soma/blob/main/docs/RUST.md).
+rapprise is built the same way as its sister servers. The full guide is [soma/docs/RUST.md](https://github.com/dinglebear-ai/soma/blob/main/docs/RUST.md).
 
-## System prerequisites
+## What you need
 
-- Rust stable ≥ 1.90 (`rustup update stable`)
-- `clang` and `mold` for fast Linux builds: `apt install clang mold`
-- `just` command runner (optional): `cargo install just`
+- Rust 1.99.1 (`rust-toolchain.toml` picks it for you)
+- `clang` and `mold`, which make builds on Linux faster: `apt install clang mold`
+- `just`, which runs the commands in the `Justfile` (optional): `cargo install just`
 
-## Global Cargo config
+## Cargo settings
 
-Build performance depends on `~/.cargo/config.toml` on the developer's machine.
-See [soma/docs/RUST.md](https://github.com/dinglebear-ai/soma/blob/main/docs/RUST.md)
-for the expected config (global sccache wrapper, mold linker, profile settings,
-and dynamic Cargo job allocation).
+How fast it builds depends on `~/.cargo/config.toml` on your computer. See [soma/docs/RUST.md](https://github.com/dinglebear-ai/soma/blob/main/docs/RUST.md)
+for what to put in it: the `sccache` build cache, the `mold` linker, the build
+profiles and the number of jobs.
 
-## Local `.cargo/config.toml`
-
-This repo's `.cargo/config.toml` contains only the xtask alias:
+The `.cargo/config.toml` of this repo only adds a short name for the helper commands:
 
 ```toml
 [alias]
 xtask = "run --package xtask --"
 ```
 
-No other per-repo overrides are needed. Profile settings, sccache, dynamic jobs,
-and the mold linker are inherited from the global config. Refresh repo/plugin
-binaries explicitly with `just sync-bin`.
+Run `just sync-bin` to copy a new build into `bin/` and the plugin folder.
