@@ -545,6 +545,9 @@ You need the files of this repo, Docker and a running Apprise server.
    ```
 
    To let other computers in, use this computer's own address instead of `127.0.0.1`.
+   Also add that address to `APPRISE_MCP_ALLOWED_HOSTS` in `.env`, such as
+   `192.168.1.5`, or rapprise refuses them. With another port, add it too:
+   `192.168.1.5:8050`.
 6. Start it, and check it at the address you chose:
 
    ```bash
