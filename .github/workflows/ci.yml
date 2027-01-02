@@ -21,7 +21,7 @@ jobs:
     name: Rust
     permissions:
       contents: read
-    uses: dinglebear-ai/workflows/.github/workflows/fast-rust.yml@cd5c953cfa38f54916f808ab28d8c79f9a5c3802
+    uses: dinglebear-ai/workflows/.github/workflows/fast-rust.yml@6671208769f8bfeccb76f17b8adf23ce21a92e54
     with:
       tools: nextest@0.9.100
       check-command: cargo check --workspace --all-targets --locked
@@ -32,7 +32,7 @@ jobs:
     name: TOML format
     permissions:
       contents: read
-    uses: dinglebear-ai/workflows/.github/workflows/toml-format.yml@cd5c953cfa38f54916f808ab28d8c79f9a5c3802
+    uses: dinglebear-ai/workflows/.github/workflows/toml-format.yml@6671208769f8bfeccb76f17b8adf23ce21a92e54
 
   # Vulnerabilities are always fatal; deny unsound advisories explicitly.
   # The locked graph currently carries a tracked yanked-only spin warning.
@@ -40,7 +40,7 @@ jobs:
     name: Audit
     permissions:
       contents: read
-    uses: dinglebear-ai/workflows/.github/workflows/rust-security.yml@cd5c953cfa38f54916f808ab28d8c79f9a5c3802
+    uses: dinglebear-ai/workflows/.github/workflows/rust-security.yml@6671208769f8bfeccb76f17b8adf23ce21a92e54
     with:
       runner-labels-json: '"ci-pool-ops"'
       tool: cargo-audit@0.22.2
@@ -50,7 +50,7 @@ jobs:
     name: npm launcher and installers
     permissions:
       contents: read
-    uses: dinglebear-ai/workflows/.github/workflows/fast-node.yml@cd5c953cfa38f54916f808ab28d8c79f9a5c3802
+    uses: dinglebear-ai/workflows/.github/workflows/fast-node.yml@6671208769f8bfeccb76f17b8adf23ce21a92e54
     with:
       enable-cache: false
       install-command: "true"
