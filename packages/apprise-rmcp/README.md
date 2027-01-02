@@ -416,7 +416,7 @@ put them in `~/.apprise/.env`, or `/data/.env` in a container, one `NAME=value` 
 line. A variable that is already set wins over that file.
 
 Settings can also go in a `config.toml` in the folder you start rapprise from.
-Environment variables and the `.env` file win over it. [The full list](docs/INVENTORY.md)
+Environment variables and the `.env` file win over it. [The full list](https://github.com/dinglebear-ai/rapprise/blob/main/docs/INVENTORY.md)
 has the names to use there.
 
 ### Apprise
@@ -462,7 +462,7 @@ These matter when you set `APPRISE_MCP_AUTH_MODE=oauth`.
 | `APPRISE_MCP_DISABLE_STATIC_TOKEN_WITH_OAUTH` | `true` | With `true`, `APPRISE_MCP_TOKEN` doesn't work next to sign-in with Google |
 
 How long a sign-in lasts and how many attempts are allowed can be changed too. Those
-settings are in [the full list](docs/INVENTORY.md).
+settings are in [the full list](https://github.com/dinglebear-ai/rapprise/blob/main/docs/INVENTORY.md).
 
 ### npm package
 
@@ -696,14 +696,14 @@ More MCP servers from Dinglebear:
 
 ## More docs
 
-- [Quickstart](docs/QUICKSTART.md): from nothing to a first notification.
-- [Full list](docs/INVENTORY.md): every setting, and what each way to install checks.
-- [All docs](docs/README.md).
-- [`server.json`](server.json): its entry in the MCP registry.
+- [Quickstart](https://github.com/dinglebear-ai/rapprise/blob/main/docs/QUICKSTART.md): from nothing to a first notification.
+- [Full list](https://github.com/dinglebear-ai/rapprise/blob/main/docs/INVENTORY.md): every setting, and what each way to install checks.
+- [All docs](https://github.com/dinglebear-ai/rapprise/blob/main/docs/README.md).
+- [`server.json`](https://github.com/dinglebear-ai/rapprise/blob/main/server.json): its entry in the MCP registry.
 
 ## License
 
-The parts written by Dinglebear are licensed under [AGPL-3.0-only](LICENSE). If your
+The parts written by Dinglebear are licensed under [AGPL-3.0-only](https://github.com/dinglebear-ai/rapprise/blob/main/LICENSE). If your
 organization needs other terms, you can get a separate commercial license. Code from
 others keeps its own license. See
 [LICENSING.md](https://github.com/dinglebear-ai/rapprise/blob/main/LICENSING.md).
