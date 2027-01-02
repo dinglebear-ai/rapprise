@@ -1,6 +1,6 @@
 {
   "name": "@dinglebear/rapprise",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "license": "AGPL-3.0-only",
   "description": "Lets your AI app send notifications to Slack, Discord, email, phones and more through Apprise.",
   "homepage": "https://rapprise.dinglebear.ai",
@@ -55,7 +55,7 @@
     "stdio"
   ],
   "mcpName": "ai.dinglebear/rapprise",
-  "binaryVersion": "0.4.1",
+  "binaryVersion": "0.5.0",
   "author": {
     "name": "dinglebear.ai",
     "url": "https://dinglebear.ai"

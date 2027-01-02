@@ -3,7 +3,7 @@
   "name": "ai.dinglebear/rapprise",
   "title": "Apprise RMCP",
   "description": "Lets your AI app send notifications to Slack, Discord, email, phones and more through Apprise.",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "websiteUrl": "https://rapprise.dinglebear.ai",
   "repository": {
     "url": "https://github.com/dinglebear-ai/rapprise",
@@ -31,7 +31,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@dinglebear/rapprise",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "runtimeHint": "npx",
       "packageArguments": [
         {
@@ -106,10 +106,10 @@
       "dnsDomain": "dinglebear.ai",
       "distribution": {
         "nodePackage": "@dinglebear/rapprise",
-        "npm": "@dinglebear/rapprise@0.4.1"
+        "npm": "@dinglebear/rapprise@0.5.0"
       },
       "buildInfo": {
-        "version": "0.4.1",
+        "version": "0.5.0",
         "repository": "https://github.com/dinglebear-ai/rapprise"
       }
     }

@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [0.5.0](https://github.com/dinglebear-ai/rapprise/compare/v0.4.1...v0.5.0) (2027-01-02)
+
+
+### Added
+
+* add a logo, tool icons and store pictures ([#50](https://github.com/dinglebear-ai/rapprise/issues/50)) ([5459511](https://github.com/dinglebear-ai/rapprise/commit/54595113a5d1c627df1054d3528e286aa4c9f033))
+
+
+### Fixed
+
+* keep your own .env lines in setup repair, and let the Docker file start ([#55](https://github.com/dinglebear-ai/rapprise/issues/55)) ([7279d6b](https://github.com/dinglebear-ai/rapprise/commit/7279d6b9b41f9c2b916b9cdfe9d3d8d0bb1b8c11))
+
 ## [0.4.1](https://github.com/dinglebear-ai/rapprise/compare/v0.4.0...v0.4.1) (2027-01-01)
 
 
